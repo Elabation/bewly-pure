@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
-"""每日 12:00 采集之后自动执行：从当天新候选里挑出 5 条，写成半自动短名单。
+"""采集后从今天发现和历史存量中分别挑选待复核作品。
 
-只读候选库，不写名单、不发布。上架由人确认后执行 accept_picks.py。
+近期已展示的候选暂时让位，发布日期不限。
 """
 import json
 import re
@@ -15,6 +15,7 @@ sys.path.insert(0, str(ROOT / "engine"))
 from title_screen import anime_game_flag, numeric_title_flag  # noqa: E402
 
 PICK_COUNT = 5
+REPEAT_AFTER_DAYS = 14
 SERIES = re.compile(r"第\s*[0-9一二三四五六七八九十百零〇]+\s*[集话期季回夜章节]|合集|全集|连载|更新至")
 NOT_WORK = re.compile(r"直播|回放|录播|解说|集锦|盘点|锐评|课程|公开课|讲座|教程|教学|复盘|赛事|新闻|采访")
 FORMS = (
@@ -49,15 +50,25 @@ def build_picks(root=ROOT, count=PICK_COUNT, day=None):
     data = json.loads(approvals_path.read_text(encoding="utf-8"))
     items = data["items"] if isinstance(data, dict) else data
     approved = {entry["bvid"] for entry in items}
+    review_dir = root / "data/review"
+    recent_cutoff = (datetime.strptime(day, "%Y%m%d") - timedelta(days=REPEAT_AFTER_DAYS)).strftime("%Y%m%d")
+    recently_suggested = set()
+    for path in review_dir.glob("daily_picks_????????.json"):
+        if recent_cutoff <= path.stem[-8:] < day:
+            batch = json.loads(path.read_text(encoding="utf-8"))
+            recently_suggested.update(item["bvid"] for item in batch["picks"])
 
     funnel = {"day": day, "fresh": 0, "approved": 0, "short": 0, "long": 0,
-              "series": 0, "not_work": 0, "game": 0, "small": 0, "kept": 0}
+              "series": 0, "not_work": 0, "game": 0, "small": 0, "recent_repeat": 0, "kept": 0}
     pool = []
     for row in rows:
         if row.get("first_seen") == day:
             funnel["fresh"] += 1
         if row["bvid"] in approved:
             funnel["approved"] += 1
+            continue
+        if row["bvid"] in recently_suggested:
+            funnel["recent_repeat"] += 1
             continue
         duration = row.get("dur") or 0
         if duration <= 150:
@@ -95,19 +106,25 @@ def build_picks(root=ROOT, count=PICK_COUNT, day=None):
         row["_motive"] = bool(row.get("motive_cues"))
     order = {"search": 0, "ranking": 1, "homefeed": 2, "home": 3}
     pool.sort(key=lambda row: (order.get(row["_src"], 9), row["_motive"], -row["_ratio"]))
-    picked, owners, forms = [], set(), {}
-    for row in pool:
-        owner = (row.get("owner") or "").strip()
-        if owner and owner in owners:
-            continue
-        if forms.get(row["_form"], 0) >= 2:
-            continue
-        picked.append(row)
-        if owner:
-            owners.add(owner)
-        forms[row["_form"]] = forms.get(row["_form"], 0) + 1
-        if len(picked) >= count:
-            break
+    picked, used, owners, forms = [], set(), set(), {}
+
+    def take(candidates, target):
+        for row in candidates:
+            if len(picked) >= target:
+                break
+            owner = row.get("owner_mid") or (row.get("owner") or "").strip()
+            if row["bvid"] in used or (owner and owner in owners) or forms.get(row["_form"], 0) >= 2:
+                continue
+            picked.append(row)
+            used.add(row["bvid"])
+            if owner:
+                owners.add(owner)
+            forms[row["_form"]] = forms.get(row["_form"], 0) + 1
+
+    new_target = (count + 1) // 2
+    take((row for row in pool if row["_new"]), new_target)
+    take((row for row in pool if not row["_new"]), len(picked) + count - new_target)
+    take(pool, count)
     funnel["pool"] = len(pool)
     funnel["from_search"] = sum(1 for r in pool if r["_src"] == "search")
     funnel["new_today"] = sum(1 for r in pool if r["_new"])
@@ -139,7 +156,8 @@ def write_picks(root=ROOT, count=PICK_COUNT, day=None):
               "## 漏斗", ""]
     for key, label in (("fresh", "当天新候"), ("approved", "已上架"), ("short", "≤150 秒"),
                        ("long", ">1800 秒"), ("series", "连载"), ("not_work", "解说/直播"),
-                       ("game", "二次元游戏"), ("small", "播放<3 万"), ("kept", "入选短名单")):
+                       ("game", "二次元游戏"), ("small", "播放<3 万"), ("recent_repeat", "近期已列入候选"),
+                       ("kept", "入选短名单")):
         lines.append("- %s：%d" % (label, funnel.get(key, 0)))
     path = folder / ("daily_picks_%s.md" % day)
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -148,8 +166,10 @@ def write_picks(root=ROOT, count=PICK_COUNT, day=None):
                "picks": [{"bvid": row["bvid"], "title": row.get("title"), "owner": row.get("owner"),
                           "dur": row.get("dur"), "ratio": round(row["_ratio"], 4), "form": row["_form"]}
                          for row in picked]}
-    (folder / ("daily_picks_%s.json" % day)).write_text(
-        json.dumps(payload, ensure_ascii=False, indent=1), encoding="utf-8")
+    json_path = folder / ("daily_picks_%s.json" % day)
+    pending_path = json_path.with_suffix(".tmp")
+    pending_path.write_text(json.dumps(payload, ensure_ascii=False, indent=1), encoding="utf-8")
+    pending_path.replace(json_path)
     return path, funnel, payload["picks"]
 
 
