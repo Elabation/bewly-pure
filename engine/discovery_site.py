@@ -5,11 +5,11 @@ import json
 from pathlib import Path
 import re
 import shutil
+from work_identity import same_work
 
 VERSION = "bocchi-v9"
 CHUNK_SIZE = 96
 PAGE_SIZE = 24
-DAILY_SIZE = 9
 FIELDS = ("bvid", "title", "owner", "pic", "dur", "pubdate", "view",
           "coin_percentile", "first_seen", "motive_cues", "reference_n", "screen_flags",
           "admitted_on", "review_note", "review_basis")
@@ -56,7 +56,10 @@ def approved_streams(rows, approvals):
         datetime.strptime(admitted_on, "%Y%m%d")
         if not (entry["note"].strip() and entry["basis"].strip()):
             raise ValueError("An approval requires a review note and provenance.")
-        record = dict(row, admitted_on=admitted_on, review_note=entry["note"], review_basis=entry["basis"])
+        record = dict(row, admitted_on=admitted_on, review_note=entry["note"], review_basis=entry["basis"],
+                      work_id=entry.get("work_id"))
+        if any(same_work(record, earlier) for earlier in selected.values()):
+            continue
         if entry.get("owner"):
             record["owner"] = entry["owner"]
         elif re.fullmatch(r"[0-9a-f]{10}", record.get("owner") or ""):
@@ -67,8 +70,7 @@ def approved_streams(rows, approvals):
     for row in archive:
         by_day.setdefault(row["admitted_on"], []).append(row)
     day = max(by_day, default="")
-    # 不设时间窗口：本期 = 最近 DAILY_SIZE 部，跨天取；日历仍按上架日记录。
-    streams = {"daily": archive[:DAILY_SIZE], "archive": archive}
+    streams = {"daily": archive, "archive": archive}
     streams.update(("day:" + date, items) for date, items in by_day.items())
     return streams, day
 
@@ -132,9 +134,7 @@ def build_site(rows, meta, output, root, filename="god-shelf.html", experiment=N
         return [record.get(field) for field in FIELDS]
     stream_meta = {}
     for key, items in streams.items():
-        # The latest date uses the daily stream. Avoid duplicating its manifest
-        # in the bootstrap; older dates keep independent lazy streams.
-        if key == "day:" + day:
+        if not curated and key == "day:" + day:
             continue
         chunks = []
         for offset in range(0, len(items), CHUNK_SIZE):

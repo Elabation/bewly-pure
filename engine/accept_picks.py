@@ -31,7 +31,7 @@ def main():
     args = parser.parse_args()
 
     from review_miner import catalog
-    from discovery_site import load_approvals
+    from work_identity import same_work
 
     rows, _ = catalog(ROOT)
     by = {row["bvid"]: row for row in rows}
@@ -39,6 +39,8 @@ def main():
     data = json.loads(path.read_text(encoding="utf-8"))
     items = data["items"] if isinstance(data, dict) else data
     have = {entry["bvid"] for entry in items}
+    accepted = [dict(by[entry["bvid"]], work_id=entry.get("work_id"))
+                for entry in items if entry["bvid"] in by]
 
     added, skipped = [], []
     for bvid in args.bvid:
@@ -49,6 +51,10 @@ def main():
         if not row:
             skipped.append((bvid, "不在候选库"))
             continue
+        duplicate = next((other for other in accepted if same_work(row, other)), None)
+        if duplicate:
+            skipped.append((bvid, "同一作品已收录：" + duplicate["bvid"]))
+            continue
         if (row.get("dur") or 0) <= 150:
             skipped.append((bvid, "时长不足 150 秒"))
             continue
@@ -56,6 +62,7 @@ def main():
         items.append({"bvid": bvid, "admitted_on": args.admitted, "basis": args.basis, "note": note,
                       "owner": (row.get("owner") or "")})
         have.add(bvid)
+        accepted.append(row)
         added.append((bvid, row.get("dur"), row.get("title", "")[:34]))
 
     if added:

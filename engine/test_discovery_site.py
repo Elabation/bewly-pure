@@ -101,6 +101,43 @@ class DiscoveryTests(unittest.TestCase):
         for title in ("2019年度全明星", "1080P / 60帧", "100天拍完", "3.14 为什么重要", "百万播放", "261103 打歌舞台"):
             self.assertIsNone(numeric_title_flag(title))
 
+    def test_public_directory_deduplicates_work_versions_and_keeps_date_scope(self):
+        original, repost, other = (row(i) for i in range(3))
+        original.update(title="《原创新作短片》", owner_mid="123")
+        repost.update(title="原创 新作短片！", owner_mid="123", dur=181)
+        other.update(title="原创新作短片", owner_mid="456")
+        records = (original, repost, other)
+        approvals = [{"bvid": record["bvid"], "admitted_on": day, "basis": "review", "note": "evidence"}
+                     for record, day in zip(records, ("20261103", "20261104", "20261104"))]
+        streams, latest = approved_streams(records, approvals)
+        self.assertEqual(latest, "20261104")
+        self.assertEqual([r["bvid"] for r in streams["daily"]], [other["bvid"], original["bvid"]])
+        self.assertEqual([r["bvid"] for r in streams["day:" + latest]], [other["bvid"]])
+
+    def test_related_splits_requests_and_rotates_recent_anchors(self):
+        with tempfile.TemporaryDirectory() as folder:
+            graphs = Path(folder)
+            rows = [row(i) for i in range(50)]
+            approvals = [r["bvid"] for r in rows[:16]]
+            fresh = {r["bvid"] for r in rows[16:31]}
+            (graphs / "godflowdaily_20261103_120000.json").write_text(
+                json.dumps({"meta": {"seed_ids": approvals[:8]}, "flows": []}), encoding="utf-8")
+            seeds = daily_refresh.related_seeds(rows, approvals, fresh, graphs, "20261104", 20)
+            self.assertEqual(len({bvid for bvid, _ in seeds}), 20)
+            self.assertEqual([bvid for bvid, arm in seeds if arm == "anchor"], approvals[8:])
+            self.assertEqual(sum(arm == "frontier" and bvid in fresh for bvid, arm in seeds), 8)
+            self.assertEqual(sum(arm == "explore" for _, arm in seeds), 4)
+            (graphs / "godflowdaily_20261104_120000.json").write_text(json.dumps({
+                "meta": {"seed_ids": [], "related_arms": {
+                    "anchor": {"requests": 8, "reviewable_new": 2},
+                    "frontier": {"requests": 8, "reviewable_new": 80},
+                    "explore": {"requests": 4, "reviewable_new": 4}
+                }}, "flows": []
+            }), encoding="utf-8")
+            adapted = daily_refresh.related_seeds(rows, approvals, fresh, graphs, "20261105", 20)
+            self.assertGreater(sum(arm == "frontier" for _, arm in adapted), 8)
+            self.assertTrue(all(sum(arm == name for _, arm in adapted) >= 4 for name in daily_refresh.RELATED_ARMS))
+
     def test_failed_api_does_not_overwrite_site_or_create_empty_raw(self):
         class Empty:
             def get_json(self,*a,**kw):return {"list":[]}

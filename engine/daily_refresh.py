@@ -7,13 +7,14 @@ import argparse
 import json
 import sys
 import time
+import random
 from datetime import datetime, timedelta
 
 from collect_stats import BiliClient
 from mining_data import load_population, load_flow_nodes, normalize_video
 from review_miner import catalog
 from publish_discovery import rebuild, publish
-from title_screen import anime_game_flag
+from title_screen import anime_game_flag, numeric_title_flag
 from daily_picks import write_picks
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -40,23 +41,24 @@ def write_capture(path, data):
 
 
 RANK_RIDS = (1, 3, 4, 5, 36, 160, 181, 188)  # 动画/音乐/游戏/娱乐/科技/生活/影视/数码
-FEED_PAGES = 5
+FEED_PAGES = 3
 SEARCH_KEYWORDS = ("手书", "原创动画", "定格动画", "同人短片", "原创曲", "原创音乐",
                    "翻调", "二创", "动画短片", "微电影", "演奏", "手作", "特效短片", "剧情MV",
                    "原创MV", "自制动画", "手绘动画", "同人动画", "独立短片", "毕业设计动画",
                    "翻唱", "改编曲", "乐器演奏", "定格", "黏土动画", "皮影", "沙画", "特摄",
                    "模型制作", "道具制作", "特效化妆", "分镜", "动画毕设", "原创歌曲", "曲子配布")
-SEARCH_PAGES = 2
-SEARCH_LIMIT = 40
-SEARCH_PER_DAY = 12                      # 每天轮换 12 个词，避免同一批结果反复命中
+SEARCH_PAGES = 1
+SEARCH_LIMIT = 12
+SEARCH_PER_DAY = 4
 SEARCH_ORDERS = ("scores", "pubdate", "stow", "click")
+RELATED_ARMS = ("anchor", "frontier", "explore")
 
 
 def daily_slice(items, day, count):
     """按日期对列表做确定性轮换，保证每天看到不同的一段。"""
     if not items:
         return ()
-    start = sum(ord(ch) for ch in day) % len(items)
+    start = datetime.strptime(day, "%Y%m%d").toordinal() * count % len(items)
     return tuple(items[(start + index) % len(items)] for index in range(min(count, len(items))))
 
 
@@ -75,14 +77,14 @@ def duration_seconds(value):
     return total
 
 
-def collect_search(client, enrich_client, keywords=None, pages=SEARCH_PAGES, limit=SEARCH_LIMIT, order=None):
+def collect_search(client, enrich_client, keywords=None, pages=SEARCH_PAGES, limit=SEARCH_LIMIT, order=None, known=()):
     """关键词搜索（登录态）：结果自带标签，先按标签/时长粗筛，再对存活者补全统计。
 
     词表与排序方式按天轮换，避免每天抓到同一批结果。
     """
     day = stamp()[:8]
     keywords = keywords or daily_slice(SEARCH_KEYWORDS, day, SEARCH_PER_DAY)
-    order = order or SEARCH_ORDERS[sum(ord(ch) for ch in day) % len(SEARCH_ORDERS)]
+    order = order or SEARCH_ORDERS[datetime.strptime(day, "%Y%m%d").toordinal() % len(SEARCH_ORDERS)]
     log("搜索轮换：{} 词 / order={}".format(len(keywords), order))
     raw, failed = {}, 0
     for keyword in keywords:
@@ -97,13 +99,14 @@ def collect_search(client, enrich_client, keywords=None, pages=SEARCH_PAGES, lim
                 continue
             for item in (data or {}).get("result") or []:
                 bvid = item.get("bvid")
-                if not bvid or bvid in raw:
+                if not bvid or bvid in raw or bvid in known:
                     continue
                 duration = duration_seconds(item.get("duration"))
                 if not (150 < duration <= 1800):
                     continue
                 tags = [tag for tag in (item.get("tag") or "").split(",") if tag]
-                if anime_game_flag(item.get("title") or "") or anime_game_flag(" ".join(tags)):
+                title = item.get("title") or ""
+                if numeric_title_flag(title) == "series" or anime_game_flag(title) or anime_game_flag(" ".join(tags)):
                     continue
                 play = item.get("play") or 0
                 favorites = item.get("favorites") or 0
@@ -122,6 +125,73 @@ def collect_search(client, enrich_client, keywords=None, pages=SEARCH_PAGES, lim
             videos[row["bvid"]] = detail
             enriched += 1
     return videos, failed, len(raw)
+
+
+def related_seeds(pool, approvals, fresh, graphs, day, limit):
+    """Reserve requests for approved anchors, new finds, and catalog exploration."""
+    if not limit:
+        return []
+    last_used = {}
+    outcomes = {arm: [0, 0] for arm in RELATED_ARMS}
+    for path in sorted(graphs.glob("godflowdaily_*.json"))[-7:]:
+        run = json.loads(path.read_text(encoding="utf-8"))
+        meta = run.get("meta", {})
+        parents = meta.get("seed_ids")
+        if parents is None:
+            parents = {node.get("parent") for flow in run.get("flows", []) for node in flow.get("nodes", [])}
+        for parent in parents:
+            last_used[parent] = path.stem
+        for arm, counts in meta.get("related_arms", {}).items():
+            if arm in outcomes and "reviewable_new" in counts:
+                outcomes[arm][0] += counts["requests"]
+                outcomes[arm][1] += counts["reviewable_new"]
+
+    by_id = {row["bvid"]: row for row in pool}
+    anchors = [by_id[bvid] for bvid in approvals if bvid in by_id]
+    approved_ids = set(approvals)
+    eligible = [row for row in pool if row["bvid"] not in approved_ids and row.get("dur", 0) > 150
+                and not row.get("screen_flags") and not row.get("motive_cues")
+                and row.get("recall_priority") is not None and row.get("reference_n", 0) >= 30]
+    frontier = [row for row in eligible if row["bvid"] in fresh]
+    exploration = [row for row in eligible if row["bvid"] not in fresh]
+    random.Random(day).shuffle(exploration)
+    anchors.sort(key=lambda row: last_used.get(row["bvid"], ""))
+    frontier.sort(key=lambda row: (last_used.get(row["bvid"], ""), -row["recall_priority"]))
+    exploration.sort(key=lambda row: last_used.get(row["bvid"], ""))
+    result, used, creators = [], set(), set()
+
+    def take(rows, arm, budget):
+        stop = min(limit, len(result) + budget)
+        for row in rows:
+            if len(result) >= stop:
+                break
+            bvid = row["bvid"]
+            owner = row.get("owner_mid") or row.get("owner") or bvid
+            if bvid not in used and owner not in creators:
+                result.append((bvid, arm))
+                used.add(bvid)
+                creators.add(owner)
+
+    if any(requests for requests, _ in outcomes.values()):
+        # Allocate at least a fifth to each arm. Diminishing marginal allocation
+        # and a prior of two candidates/request keep one good day from taking over.
+        budget = dict.fromkeys(RELATED_ARMS, limit // 5)
+        yield_estimate = {arm: (hits + 16) / (requests + 8)
+                          for arm, (requests, hits) in outcomes.items()}
+        for _ in range(limit - sum(budget.values())):
+            arm = max(RELATED_ARMS, key=lambda name: yield_estimate[name] / (budget[name] + 1))
+            budget[arm] += 1
+    else:
+        anchors_n = limit * 2 // 5
+        frontier_n = (limit - anchors_n) * 2 // 3
+        budget = dict(zip(RELATED_ARMS, (anchors_n, frontier_n, limit - anchors_n - frontier_n)))
+    take(anchors, "anchor", budget["anchor"])
+    take(frontier, "frontier", budget["frontier"])
+    take(exploration, "explore", budget["explore"])
+    take(frontier, "frontier", limit)
+    take(exploration, "explore", limit)
+    take(anchors, "anchor", limit)
+    return result
 
 
 def homefeed_client():
@@ -215,9 +285,9 @@ def bootstrap_buvid(client):
         return False
 
 
-def collect_homefeed(client, viewer, pages=FEED_PAGES, max_items=60):
+def collect_homefeed(client, viewer, pages=FEED_PAGES, max_items=60, known=()):
     """首页推荐（登录态）。条目不带宽高/投币，逐条取 view 详情补齐。"""
-    videos, failed, detail_requests = {}, 0, 0
+    videos, failed, detail_requests, seen = {}, 0, 0, set()
     for index in range(0, max(0, pages) * 20, 20):
         try:
             data = client.get_json("https://api.bilibili.com/x/web-interface/wbi/index/top/feed/rcmd",
@@ -230,8 +300,9 @@ def collect_homefeed(client, viewer, pages=FEED_PAGES, max_items=60):
             continue
         for video in (data or {}).get("item") or []:
             bvid = video.get("bvid")
-            if not bvid or bvid in videos or len(videos) >= max_items:
+            if not bvid or bvid in seen or bvid in known or len(videos) >= max_items:
                 continue
+            seen.add(bvid)
             if normalize_video(video, "homefeed"):
                 videos[bvid] = video
                 continue
@@ -295,7 +366,8 @@ def collect(client, pages=10, seeds=20, auth_client=None, feed_pages=0, rids=(),
     feed_videos, feed_failed, feed_details = ({}, 0, 0)
     if auth_client is not None and feed_pages:
         bootstrap_buvid(client)
-        feed_videos, feed_failed, feed_details = collect_homefeed(auth_client, client, feed_pages)
+        feed_videos, feed_failed, feed_details = collect_homefeed(
+            auth_client, client, feed_pages, known=known | set(videos) | set(ranking_videos))
         if feed_videos:
             log("首页推荐 {} 条（补详情 {} 次，失败 {} 次）。".format(
                 write_source_capture(mine, "favmine_feed_", captured, feed_videos, "homefeed"),
@@ -304,34 +376,29 @@ def collect(client, pages=10, seeds=20, auth_client=None, feed_pages=0, rids=(),
     if auth_client is not None and search_keywords:
         bootstrap_buvid(client)
         search_videos, search_failed, search_raw = collect_search(
-            auth_client, client, search_keywords, SEARCH_PAGES, SEARCH_LIMIT)
+            auth_client, client, search_keywords, SEARCH_PAGES, SEARCH_LIMIT,
+            known=known | set(videos) | set(ranking_videos) | set(feed_videos))
         if search_videos:
             log("关键词搜索 {} 条（粗筛 {} 条，失败 {}）。".format(
                 write_source_capture(mine, "favmine_search_", captured, search_videos, "search"),
                 search_raw, search_failed))
     fresh = (set(videos) | set(ranking_videos) | set(feed_videos) | set(search_videos)) - known
     log("首页有效 {} 条，首次发现 {} 条。".format(len(rows), len(fresh)))
-    pool, meta = catalog(ROOT)
-    pool_ids = {r["bvid"] for r in pool}
-    try:
-        approvals_data = json.loads((ROOT/"data/reference/shelf_approvals.json").read_text(encoding="utf-8"))
-        approved_ids = [e["bvid"] for e in (approvals_data["items"] if isinstance(approvals_data, dict) else approvals_data)]
-    except Exception:
-        approved_ids = []
-    # 种子 = 站上已收录作品（相关推荐即同口味邻居）+ 当轮热门里合格的补足
-    seed_list = [b for b in approved_ids if b in pool_ids][:seeds]
-    hot = sorted([r for r in pool if r["bvid"] in videos and not r.get("motive_cues") and not r.get("screen_flags")
-                  and r.get("dur",0)>150 and r.get("reference_n",0)>=30 and r.get("recall_priority") is not None],
-                 key=lambda r:r["recall_priority"], reverse=True)
-    for row in hot:
-        if len(seed_list) >= seeds:
-            break
-        if row["bvid"] not in seed_list:
-            seed_list.append(row["bvid"])
-    bootstrap_buvid(client)
-    nodes, seen, related_ok = [], set(), 0
-    for bvid in seed_list:
-        source = videos.get(bvid)
+    source_videos = {**videos, **ranking_videos, **feed_videos, **search_videos}
+    remaining_new = set(source_videos) - known
+    pool, _ = catalog(ROOT) if seeds else ([], None)
+    from discovery_site import load_approvals
+    approved_ids = [item["bvid"] for item in load_approvals(ROOT)]
+    seed_list = related_seeds(pool, approved_ids, remaining_new, graphs, captured[:8], seeds)
+    if seed_list:
+        bootstrap_buvid(client)
+    nodes, related_seen, related_ok = [], set(), 0
+    excluded = known | set(source_videos)
+    seed_ids, harvest = [], {}
+    for bvid, arm in seed_list:
+        counts = harvest.setdefault(arm, {"requests": 0, "succeeded": 0, "returned": 0, "new": 0,
+                                          "reviewable_new": 0})
+        source = source_videos.get(bvid)
         aid = (source or {}).get("aid")
         if not aid:
             try:
@@ -343,24 +410,39 @@ def collect(client, pages=10, seeds=20, auth_client=None, feed_pages=0, rids=(),
         if not aid:
             continue
         try:
+            counts["requests"] += 1
             items = client.get_json("https://api.bilibili.com/x/web-interface/archive/related", {"aid":aid}, tries=1)
             related_ok += 1
+            counts["succeeded"] += 1
+            seed_ids.append(bvid)
         except Exception as error:
             log("related {} failed: {}".format(bvid, str(error)[:100]))
             continue
         for video in items if isinstance(items, list) else []:
             rec = normalize_video(video, "related")
-            if not rec or rec["bvid"] in seen or rec["view"]<=0:
+            if not rec or rec["view"] <= 0:
                 continue
-            seen.add(rec["bvid"])
+            counts["returned"] += 1
+            candidate_id = rec["bvid"]
+            if candidate_id in related_seen or candidate_id in excluded:
+                continue
+            related_seen.add(candidate_id)
+            counts["new"] += 1
+            if (150 < rec["dur"] <= 1800 and rec["view"] >= 3000
+                    and numeric_title_flag(rec["title"]) != "series" and not anime_game_flag(rec["title"])):
+                counts["reviewable_new"] += 1
             nodes.append({"bvid":rec["bvid"],"title":rec["title"],"view":rec["view"],"dur":rec["dur"],
                           "coin_rate":rec["coin"]/rec["view"],"fav_rate":rec["fav"]/rec["view"],
                           "like_rate":rec["like"]/rec["view"],"stat":video["stat"],"pubdate":rec["pubdate"],
-                          "owner":video.get("owner"),"pic":rec["pic"],"parent":bvid,"arm":"daily"})
-    if nodes:
-        write_capture(graphs/("godflowdaily_"+stamp()+".json"),{"meta":{"src":"daily","requests":{"related":len(seed_list)}},"flows":[{"nodes":nodes}]})
-    return {"finished_at":stamp(),"popular_videos":len(rows),"new_videos":len(fresh),
-            "related_nodes":len(nodes),"related_requests_succeeded":related_ok,"popular_pages_failed":len(failures),
+                          "owner":video.get("owner"),"pic":rec["pic"],"tname":rec["tname"],
+                          "src":"related","parent":bvid,"arm":arm})
+    if seed_ids:
+        write_capture(graphs / ("godflowdaily_" + stamp() + ".json"),
+                      {"meta": {"src": "daily", "seed_ids": seed_ids, "related_arms": harvest},
+                       "flows": [{"nodes": nodes}]})
+    return {"finished_at": stamp(), "popular_videos": len(rows), "new_videos": len(fresh | related_seen),
+            "related_nodes": len(nodes), "related_requests_succeeded": related_ok, "related_arms": harvest,
+            "popular_pages_failed": len(failures),
             "ranking_videos":ranking_written,"ranking_partitions_ok":ranking_ok,"ranking_partitions_failed":ranking_failed,
             "homefeed_videos":len(feed_videos),"homefeed_pages_failed":feed_failed,
             "search_videos":len(search_videos),"search_candidates":search_raw,"search_failed":search_failed}
@@ -381,7 +463,7 @@ def main():
                 log("未找到 .sessdata，首页推荐源跳过（分区排行与热门照常）。")
             result=collect(BiliClient(interval=.8), rids=RANK_RIDS, auth_client=auth,
                            feed_pages=FEED_PAGES if auth else 0,
-                           search_keywords=())
+                           search_keywords=daily_slice(SEARCH_KEYWORDS, stamp()[:8], SEARCH_PER_DAY) if auth else ())
             status_path.write_text(json.dumps(result,ensure_ascii=False,indent=2),encoding="utf-8")
             log("采集成功："+json.dumps(result,ensure_ascii=False))
         summary=rebuild(ROOT)

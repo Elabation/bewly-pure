@@ -5,7 +5,7 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const reasons=new Set(['craft_expression','sentiment_only','effort_only','utility_only','other']);
 function validate(d){if(!d||d.schema!==SCHEMA||d.profile_id!==PROFILE||!d.reviews||Array.isArray(d.reviews))throw Error('需要制作/共鸣版本的标注文件');const result=Object.create(null);for(const [b,r] of Object.entries(d.reviews)){if(!/^BV[\da-zA-Z]{10}$/.test(b)||!r||typeof r!=='object')throw Error('标注条目不正确');for(const k of ['craft','resonance'])if(r[k]!=null&&(!Number.isInteger(r[k])||r[k]<0||r[k]>3))throw Error('评分应为0～3');if(r.reason&&!reasons.has(r.reason))throw Error('理由不正确');if(r.watched!=null&&typeof r.watched!=='boolean')throw Error('观看状态不正确');if(r.evidence!=null&&typeof r.evidence!=='string')throw Error('理由需要文字');result[b]={craft:r.craft??null,resonance:r.resonance??null,reason:r.reason??'',evidence:r.evidence??'',watched:r.watched===true};}return result;}
 function status(r){if(!r||r.watched!==true)return 'unreviewed';if(!Number.isInteger(r.craft)||!Number.isInteger(r.resonance)||!reasons.has(r.reason)||!r.evidence?.trim())return 'incomplete';return r.craft>=2&&r.resonance>=2&&r.reason==='craft_expression'?'confirmed':'not_fit';}
-let activeDay=BOOT.latest_day;
+let activeDay=BOOT.latest_day, calendarFilter=false;
 let reviews=Object.create(null),tab='daily',page=0,total=BOOT.streams.daily.count,currentRows=[],query='',token=0,worker,searchTimer,selected,history=[];
 try{const s=localStorage.getItem(storageKey);if(s)reviews=validate(JSON.parse(s));}catch(e){$('message').textContent='本地标注未能读取；可重新导入。';}
 const unpack=row=>Object.fromEntries(BOOT.fields.map((k,i)=>[k,row[i]]));
@@ -62,19 +62,19 @@ function show(rows, n) {
   $('prev').disabled = page === 0;
   $('next').disabled = (page + 1) * 24 >= n;
   const titles = {
-    daily: BOOT.curated ? '本期入选' : '当期目录',
+    daily: BOOT.curated ? (calendarFilter ? '当日入选' : '作品目录') : '当期目录',
     archive: BOOT.curated ? '全部入选' : '全部探索',
     saved: '我的认可'
   };
   $('section-title').textContent = query ? '搜索结果' : titles[tab];
   const span = rows => { const ds = rows.map(r => r.admitted_on).filter(Boolean).sort();
     return ds.length ? (ds[0] === ds[ds.length - 1] ? date(ds[0]) : date(ds[0]) + ' – ' + date(ds[ds.length - 1])) : ''; };
-  $('section-sub').textContent = query ? '「' + query + '」' : tab === 'daily' ? span(rows) : '';
+  $('section-sub').textContent = query ? '「' + query + '」' : tab === 'daily' ? (BOOT.curated && !calendarFilter && BOOT.latest_day ? '最近上架 '+date(BOOT.latest_day)+' · '+BOOT.calendar[BOOT.latest_day]+' 部' : span(rows)) : '';
   document.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
 }
 let searchResolvers=new Map();
 function workerSearch(args){if(location.protocol==='file:')return Promise.reject(Error('全库搜索请使用网页地址，或运行 run_review.ps1。'));if(!worker){worker=new Worker(BOOT.worker);worker.onmessage=({data})=>{const p=searchResolvers.get(data.id);if(!p)return;searchResolvers.delete(data.id);data.error?p.reject(Error(data.error)):p.resolve(data);};worker.onerror=()=>{for(const p of searchResolvers.values())p.reject(Error('搜索加载失败，请刷新重试'));searchResolvers.clear();worker.terminate();worker=null;};}const id=++workerSearch.id;return new Promise((resolve,reject)=>{searchResolvers.set(id,{resolve,reject});worker.postMessage({...args,id});});}workerSearch.id=0;
-async function render(){const my=++token;$('message').textContent='';try{if(query||tab==='saved'){const ids=tab==='saved'&&!query?Object.keys(reviews).filter(b=>status(reviews[b])==='confirmed'):null;if(ids?.length===0){show([],0);return;}$('message').textContent='正在后台查找，不影响页面浏览…';const result=await workerSearch({query,ids,offset:page*24});if(my!==token)return;$('message').textContent='';show(result.rows.map(unpack),result.total);return;}const stream=BOOT.streams[tab==='daily'&&activeDay!==BOOT.latest_day?'day:'+activeDay:tab];if(!stream||stream.count===0){show([],0);return;}const absolute=page*24,index=Math.floor(absolute/BOOT.chunkSize),offset=absolute%BOOT.chunkSize;const values=await chunk(stream.chunks[index]);if(my!==token)return;show(values.slice(offset,offset+24).map(unpack),stream.count);}catch(e){if(my===token)$('message').textContent=e.message;}}
+async function render(){const my=++token;$('message').textContent='';try{if(query||tab==='saved'){const ids=tab==='saved'&&!query?Object.keys(reviews).filter(b=>status(reviews[b])==='confirmed'):null;if(ids?.length===0){show([],0);return;}$('message').textContent='正在后台查找，不影响页面浏览…';const result=await workerSearch({query,ids,offset:page*24});if(my!==token)return;$('message').textContent='';show(result.rows.map(unpack),result.total);return;}const stream=BOOT.streams[tab==='daily'&&(BOOT.curated ? calendarFilter : activeDay!==BOOT.latest_day)?'day:'+activeDay:tab];if(!stream||stream.count===0){show([],0);return;}const absolute=page*24,index=Math.floor(absolute/BOOT.chunkSize),offset=absolute%BOOT.chunkSize;const values=await chunk(stream.chunks[index]);if(my!==token)return;show(values.slice(offset,offset+24).map(unpack),stream.count);}catch(e){if(my===token)$('message').textContent=e.message;}}
 function persist(){try{localStorage.setItem(storageKey,JSON.stringify(documentForExport()));}catch(e){$('message').textContent='浏览器保存失败，请导出标注备份。';}paintSavedClip();}
 function paintSavedClip(){const node=$('saved-tab');if(node)node.dataset.filled=String(Object.values(reviews).some(r=>status(r)==='confirmed'));}
 function documentForExport(){return {schema:SCHEMA,profile_id:PROFILE,catalog_id:BOOT.catalog_id,experiment_id:BOOT.experiment_id,reviews};}
@@ -93,7 +93,7 @@ $('grid').addEventListener('click', event => {
 });
 $('review-form').addEventListener('submit',e=>{e.preventDefault();if(!$('review-form').reportValidity())return;remember();reviews[selected.bvid]={craft:Number($('craft').value),resonance:Number($('resonance').value),reason:$('reason').value,evidence:$('evidence').value,watched:$('watched').checked};persist();$('review-dialog').close();show(currentRows,total);if(status(reviews[selected.bvid])==='confirmed'&&!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)$('saved-tab')?.animate?.([{transform:'translateY(-3px)'},{transform:'translateY(1px)'},{transform:'translateY(0)'}],{duration:380});});
 $('close-review').addEventListener('click',()=>$('review-dialog').close());$('clear-review').addEventListener('click',()=>{remember();delete reviews[selected.bvid];persist();$('review-dialog').close();if(tab==='saved')render();else show(currentRows,total);});
-document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{tab=b.dataset.tab;if(tab==='daily'&&BOOT.latest_day){activeDay=BOOT.latest_day;calendarMonth=activeDay.slice(0,6);paintCalendar();}page=0;query='';$('search').value='';clearTimeout(searchTimer);render();}));
+document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{tab=b.dataset.tab;calendarFilter=false;if(tab==='daily'&&BOOT.latest_day){activeDay=BOOT.latest_day;calendarMonth=activeDay.slice(0,6);paintCalendar();}page=0;query='';$('search').value='';clearTimeout(searchTimer);render();}));
 $('search').addEventListener('input',()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>{query=$('search').value.trim();page=0;render();},250);});
 function changePage(step) {
   const next = page + step;
@@ -108,11 +108,12 @@ $('import').addEventListener('change',async e=>{const file=e.target.files[0];if(
 $('undo').addEventListener('click',()=>{if(!history.length){$('message').textContent='暂无可撤销的判断。';return;}reviews=Object.assign(Object.create(null),JSON.parse(history.pop()));persist();render();});
 $('updated').textContent = '更新 ' + BOOT.generated_at.slice(0, 16);
 $('collection-note').textContent = BOOT.collection
-  ? '最近采集完成于 ' + date(BOOT.collection.finished_at.slice(0, 8)) + '，新发现热门 ' + BOOT.collection.new_videos + ' 条。'
+  ? '最近采集完成于 ' + date(BOOT.collection.finished_at.slice(0, 8)) + '，首次发现候选 ' + BOOT.collection.new_videos + ' 条。'
   : '本期使用已有采集数据。';
 if (!BOOT.curated) {
   $('search').setAttribute?.('aria-label', '搜索样本目录');
 }
 show(BOOT.initial.map(unpack),BOOT.streams.daily.count);
+if (BOOT.curated) $('archive-tab').hidden = true;
 paintSavedClip();
 

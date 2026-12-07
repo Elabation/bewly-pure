@@ -13,8 +13,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "engine"))
 
 from title_screen import anime_game_flag, numeric_title_flag  # noqa: E402
+from work_identity import same_work
 
-PICK_COUNT = 5
+PICK_COUNT = 12
 REPEAT_AFTER_DAYS = 14
 SERIES = re.compile(r"第\s*[0-9一二三四五六七八九十百零〇]+\s*[集话期季回夜章节]|合集|全集|连载|更新至")
 NOT_WORK = re.compile(r"直播|回放|录播|解说|集锦|盘点|锐评|课程|公开课|讲座|教程|教学|复盘|赛事|新闻|采访")
@@ -78,10 +79,11 @@ def build_picks(root=ROOT, count=PICK_COUNT, day=None):
             funnel["long"] += 1
             continue
         title = row.get("title") or ""
-        if SERIES.search(title):
+        screen_flags = set(row.get("screen_flags") or ())
+        if SERIES.search(title) or "series" in screen_flags:
             funnel["series"] += 1
             continue
-        if NOT_WORK.search(title):
+        if NOT_WORK.search(title) or screen_flags - {"number_review"}:
             funnel["not_work"] += 1
             continue
         if anime_game_flag(title):
@@ -89,23 +91,30 @@ def build_picks(root=ROOT, count=PICK_COUNT, day=None):
             continue
         view = row.get("view") or 0
         coin = row.get("coin") or 0
-        if view < 30000:
+        form = form_of(title)
+        if view < 3000 or (view < 30000 and form == "其他"):
             funnel["small"] += 1
             continue
         row["_ratio"] = coin / view if view else 0
-        row["_form"] = form_of(title)
+        row["_form"] = form
         src = (row.get("src") or "")
         row["_src"] = ("search" if "search" in src else
                        "ranking" if "rank" in src else
-                       "homefeed" if "feed" in src else "home")
+                       "homefeed" if "feed" in src else
+                       "related" if "flow" in src or src == "related" else "home")
         row["_new"] = row.get("first_seen") == day
         row["_numflag"] = numeric_title_flag(title) == "number_review"
         pool.append(row)
 
     for row in pool:
         row["_motive"] = bool(row.get("motive_cues"))
-    order = {"search": 0, "ranking": 1, "homefeed": 2, "home": 3}
-    pool.sort(key=lambda row: (order.get(row["_src"], 9), row["_motive"], -row["_ratio"]))
+    def priority(row):
+        recall = row.get("recall_priority")
+        return (row["_motive"], row["_form"] == "其他", row["_numflag"],
+                -(recall if recall is not None else 0), -row["_ratio"])
+
+    pool.sort(key=priority)
+    published = [row for row in rows if row["bvid"] in approved]
     picked, used, owners, forms = [], set(), set(), {}
 
     def take(candidates, target):
@@ -114,6 +123,8 @@ def build_picks(root=ROOT, count=PICK_COUNT, day=None):
                 break
             owner = row.get("owner_mid") or (row.get("owner") or "").strip()
             if row["bvid"] in used or (owner and owner in owners) or forms.get(row["_form"], 0) >= 2:
+                continue
+            if any(same_work(row, other) for other in published + picked):
                 continue
             picked.append(row)
             used.add(row["bvid"])
@@ -142,7 +153,9 @@ def write_picks(root=ROOT, count=PICK_COUNT, day=None):
              "**全部未观看**，只做了标题/标签层筛选。", "",
              "| # | 标题 | UP | 时长 | 投币率 | 形态 |", "|---|---|---|---|---|---|"]
     for index, row in enumerate(picked, 1):
-        flag = " ⚠感动线索" if row.get("_motive") else ""
+        flag = " · 数字待复核" if row.get("_numflag") else ""
+        if row.get("_motive"):
+            flag += " · 动机线索待复核"
         lines.append("| %d | %s | %s | %d 秒 | %.1f%% | %s / %s%s |" % (
             index, row.get("title", ""), (row.get("owner") or "").strip()[:16],
             row.get("dur") or 0, row["_ratio"] * 100, row["_form"],
@@ -156,7 +169,7 @@ def write_picks(root=ROOT, count=PICK_COUNT, day=None):
               "## 漏斗", ""]
     for key, label in (("fresh", "当天新候"), ("approved", "已上架"), ("short", "≤150 秒"),
                        ("long", ">1800 秒"), ("series", "连载"), ("not_work", "解说/直播"),
-                       ("game", "二次元游戏"), ("small", "播放<3 万"), ("recent_repeat", "近期已列入候选"),
+                       ("game", "二次元游戏"), ("small", "未达对应类型的基础播放量"), ("recent_repeat", "近期已列入候选"),
                        ("kept", "入选短名单")):
         lines.append("- %s：%d" % (label, funnel.get(key, 0)))
     path = folder / ("daily_picks_%s.md" % day)
