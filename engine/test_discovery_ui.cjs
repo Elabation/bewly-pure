@@ -84,14 +84,20 @@ test('record shelf groups songs by album cover rather than artificial sides',()=
  assert.equal((h.el('music-track').innerHTML.match(/data-track=/g)||[]).length,2);
 });
 
-test('small top-edge wheel gestures expand the header, down resets and the wheel stays passive',()=>{
+test('top-edge wheel gestures stretch and settle the spring without blocking scroll',()=>{
  const h=setup(true),wheel=h.context.window.listeners.wheel,style=h.el('interactive-hero').style;
+ let frame;
+ h.context.requestAnimationFrame=callback=>{frame=callback;return 1;};
+ const advance=(start,count)=>{for(let i=0;i<count;i++){const next=frame;frame=null;next?.(start+i*16);}};
  assert.equal(wheel.options.passive,true);
  wheel.v({deltaY:-16,deltaX:0,deltaMode:0});
+ advance(16,9);
  assert.ok(Number(style['--pull'])>0 && Number(style['--pull'])<0.5);
- wheel.v({deltaY:-30,deltaX:0,deltaMode:0});
+ wheel.v({deltaY:-44,deltaX:0,deltaMode:0});
+ advance(160,50);
  assert.equal(style['--pull'],'1');
  wheel.v({deltaY:12,deltaX:0,deltaMode:0});
+ advance(960,50);
  assert.equal(style['--pull'],'0');
  h.el('jump-end').listeners.click();
  assert.equal(h.run('window.scrollY'),2000);

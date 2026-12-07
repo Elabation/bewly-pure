@@ -54,12 +54,42 @@ $('calendar-today').addEventListener('click',()=>{if(!BOOT.latest_day)return;act
 paintCalendar();
 
 const hero = $('interactive-hero');
-const expandThreshold = 44;
-let wheelPull = 0;
+const expandThreshold = 56;
+let wheelPull = 0, heroOffset = 0, heroTarget = 0, heroVelocity = 0;
+let heroFrame = 0, lastHeroFrame = 0, releasePull = 0;
+function paintHero() {
+  hero.style.setProperty('--pull', String(Math.max(-.025, heroOffset)));
+}
+function stepHero(now) {
+  const dt = lastHeroFrame ? Math.min((now - lastHeroFrame) / 1000, .032) : 1 / 60;
+  lastHeroFrame = now;
+  heroVelocity += (300 * (heroTarget - heroOffset) - 21 * heroVelocity) * dt;
+  heroOffset += heroVelocity * dt;
+  if (Math.abs(heroTarget - heroOffset) < .002 && Math.abs(heroVelocity) < .025) {
+    heroOffset = heroTarget;
+    heroVelocity = heroFrame = lastHeroFrame = 0;
+    paintHero();
+    return;
+  }
+  paintHero();
+  heroFrame = requestAnimationFrame(stepHero);
+}
+function moveHero(target) {
+  heroTarget = target;
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+    if (heroFrame) cancelAnimationFrame(heroFrame);
+    heroVelocity = heroFrame = lastHeroFrame = 0;
+    heroOffset = target;
+    paintHero();
+  } else if (!heroFrame) {
+    heroFrame = requestAnimationFrame(stepHero);
+  }
+}
 function resetHero() {
-  if (!wheelPull) return;
+  clearTimeout(releasePull);
+  if (!wheelPull && heroTarget === 0) return;
   wheelPull = 0;
-  hero.style.setProperty('--pull', '0');
+  moveHero(0);
 }
 window.addEventListener('wheel', event => {
   if (event.ctrlKey || event.shiftKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
@@ -70,8 +100,14 @@ window.addEventListener('wheel', event => {
   if (event.deltaY >= 0 || window.scrollY > 1 || wheelPull >= expandThreshold) return;
   const units = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? window.innerHeight : 1;
   wheelPull = Math.min(expandThreshold, wheelPull - event.deltaY * units);
-  const stretch = wheelPull === expandThreshold ? 1 : .48 * wheelPull / expandThreshold;
-  hero.style.setProperty('--pull', String(stretch));
+  clearTimeout(releasePull);
+  if (wheelPull === expandThreshold) {
+    moveHero(1);
+  } else {
+    const fraction = wheelPull / expandThreshold;
+    moveHero(.57 * fraction / (.4 + .6 * fraction));
+    releasePull = setTimeout(resetHero, 200);
+  }
 }, {passive: true});
 window.addEventListener('scroll', () => {
   if (window.scrollY > 1) resetHero();

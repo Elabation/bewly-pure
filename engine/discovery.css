@@ -29,16 +29,16 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 }
 .hero {
   --pull: 0;
-  --rest: clamp(205px, 19vw, 330px);
-  --travel: clamp(120px, 12vw, 220px);
+  --rest: clamp(220px, 28vw, 510px);
+  --expanded: max(var(--rest), min(56.25vw, 82svh));
+  --travel: calc(var(--expanded) - var(--rest));
   height: calc(var(--rest) + var(--pull) * var(--travel));
   position: relative; overflow: hidden; overflow-anchor: none;
-  transition: height .38s cubic-bezier(.2,.83,.32,1);
   isolation: isolate;
 }
 .hero-art {
   position: absolute; width: 100%; height: 100%; inset: 0;
-  object-fit: cover; object-position: 50% calc(38% - var(--pull) * 3%);
+  object-fit: cover; object-position: 20% 20%;
 }
 .hero::after {
   position: absolute; content: ""; inset: 0; pointer-events: none;
@@ -261,8 +261,7 @@ dialog textarea { min-height: 74px; resize: vertical; }
   .grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
 }
 @media (max-width: 670px) {
-  .hero { --rest: 180px; --travel: 115px; }
-  .hero-art { object-position: 64% 38%; }
+  .hero { --rest: 40vw; }
   .top, .shell, .controls { width: calc(100% - 22px); }
   .controls { padding: 0 8px; gap: 8px; }
   .tabs { gap: 9px; font-size: 11px; }
