@@ -1,4 +1,4 @@
-const INDEX="c913955933d177b20c17.json";
+const INDEX="740b2457b69d4747d265.json";
 let catalogPromise;
 function catalog(){
  if(!catalogPromise)catalogPromise=fetch(INDEX).then(r=>{if(!r.ok)throw Error('搜索索引加载失败');return r.json();}).then(rows=>rows.map(row=>({row,text:(row[0]+' '+row[1]+' '+row[2]).normalize('NFKC').toLowerCase()})));
