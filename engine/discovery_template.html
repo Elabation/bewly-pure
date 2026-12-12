@@ -4,67 +4,103 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#241b21">
-  <title>每日视频目录</title>
-  <style>__STYLE__</style>
+  <title>放映目录 · 每日视频</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%238ad3f3' d='M0 8 13 5l3 13-13 3z'/%3E%3Cpath fill='%23ffdb62' d='M16 14 29 11l3 13-13 3z'/%3E%3C/svg%3E">
+  <link rel="preload" as="image" href="assets/bocchi-band-photo.webp" fetchpriority="high">
+  <link rel="stylesheet" href="__STYLE__">
 </head>
 <body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-find" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 5 5"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-ar" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M5 4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17l-7-4.5L5 21Z"/></symbol>
+    <symbol id="i-note" viewBox="0 0 24 24"><path d="M6 3h13v14l-4 4H5V3zm8 18v-5h5M9 8h6m-6 4h4M3 7h3m-3 5h3m-3 5h3"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M6 4v16l13-8Z" fill="currentColor"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M7 5v14M17 5v14" stroke-width="4"/></symbol>
+    <symbol id="i-skip" viewBox="0 0 24 24"><path d="M5 6v12l10-6Z" fill="currentColor"/><path d="M18 6v12" stroke-width="2.4"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2"/></symbol>
+    <symbol id="i-sort" viewBox="0 0 24 24"><path d="M4 6h10M4 11h7m-7 5h4m10-11v14m-4-4 4 4 4-4"/></symbol>
+    <symbol id="i-sound" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3ZM16 8q4 4 0 8m3-11q7 7 0 14"/></symbol>
+    <symbol id="i-mute" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Zm13 0 6 6m0-6-6 6"/></symbol>
+    <symbol id="i-external" viewBox="0 0 24 24"><path d="M5 19 19 5M7 5h12v12"/></symbol>
+    <symbol id="i-film" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="m10 9 5 3-5 3Z" fill="currentColor"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 2 3 7 7 .5-5.5 4.8L18 22l-6-4.2L6 22l1.5-7.7L2 9.5 9 9Z"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M4 6h11M4 12h9M4 18h6M20 5v12M20 5l2 1"/><ellipse cx="17.5" cy="17" rx="2.5" ry="2"/></symbol>
+    <symbol id="i-expand" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></symbol>
+  </svg>
   <header class="hero" id="interactive-hero">
     <img class="hero-art" src="assets/bocchi-band-photo.webp" alt="结束乐队四人在排练室合影" width="1920" height="1080" fetchpriority="high" decoding="async">
-    <div class="top">
-      <span class="clip-mark" aria-hidden="true"><i></i><i></i></span>
-      <time id="updated"></time>
-    </div>
   </header>
-  <div class="control-band">
-      <div class="controls">
-        <nav class="tabs" aria-label="视频分区">
-          <button data-tab="daily" class="on">作品目录</button>
-          <button data-tab="archive" id="archive-tab">全部探索</button>
-          <button data-tab="saved" id="saved-tab"><span class="saved-clip" aria-hidden="true"></span>我的认可</button>
-        </nav>
-        <div class="searchbox">
-          <span aria-hidden="true">⌕</span>
-          <input id="search" aria-label="搜索入选作品" placeholder="标题 / UP / BV号" maxlength="120" autocomplete="off">
-        </div>
+  <div class="control-band" id="bar">
+    <div class="controls">
+      <span class="clip-mark" aria-hidden="true"><i></i><i></i></span>
+      <nav class="tabs" aria-label="视频分区">
+        <button data-tab="daily" class="on">作品目录<small id="catalog-count"></small></button>
+        <button data-tab="archive" id="archive-tab" hidden>全部探索</button>
+        <button data-tab="later" id="later-tab">稍后看<small id="later-count"></small></button>
+        <button data-tab="saved" id="saved-tab"><span class="saved-clip" aria-hidden="true"></span>我的认可</button>
+      </nav>
+      <div class="mini" id="mini" hidden>
+        <button id="mini-open" title="回到唱片机"><img width="28" height="28" alt="" id="mini-art"><span id="mini-title"></span></button>
+        <button id="mini-play" aria-label="暂停"><svg aria-hidden="true" class="icon"><use href="#i-pause"/></svg></button>
+        <button id="mini-next" aria-label="下一首"><svg aria-hidden="true" class="icon"><use href="#i-skip"/></svg></button>
       </div>
+      <div class="searchbox" role="search">
+        <svg aria-hidden="true" class="icon"><use href="#i-find"/></svg>
+        <input id="search" aria-label="搜索入选作品" placeholder="搜索标题、UP 主或 BV 号" maxlength="120" autocomplete="off" aria-keyshortcuts="/">
+        <kbd id="search-key">/</kbd>
+        <button id="clear-search" hidden aria-label="清空搜索"><svg aria-hidden="true" class="icon"><use href="#i-close"/></svg></button>
+      </div>
+    </div>
   </div>
   <div class="shell">
     <main id="discover">
       <div class="catalog-layout">
-        <section class="catalog-main">
+        <section class="catalog-main" aria-labelledby="section-title">
           <div class="section-heading">
-            <div><h2 id="section-title">作品目录</h2><p id="section-sub"></p></div>
-            <span class="page-label" id="count"></span>
+            <div class="scope">
+              <h2 id="section-title"></h2>
+              <button id="section-sub" hidden></button>
+              <span id="count" aria-live="polite"></span>
+              <button id="reset-scope" hidden>清除筛选 <svg aria-hidden="true" class="icon"><use href="#i-close"/></svg></button>
+            </div>
+            <div class="filters" id="filters">
+              <label><svg aria-hidden="true" class="icon"><use href="#i-clock"/></svg><select id="length" aria-label="按时长筛选"><option value="">全部时长</option><option value="short">不足 5 分钟</option><option value="mid">5 到 10 分钟</option><option value="long">10 分钟以上</option></select></label>
+              <label><svg aria-hidden="true" class="icon"><use href="#i-sort"/></svg><select id="order" aria-label="排列顺序"><option value="">最近上架</option><option value="pubdate">最新投稿</option><option value="shortest">时长从短到长</option><option value="longest">时长从长到短</option></select></label>
+            </div>
           </div>
-          <div class="notice" id="message" role="status" aria-live="polite"></div>
+          <div class="notice" id="message" role="status"></div>
           <div class="grid" id="grid"></div>
-          <nav class="pager" aria-label="目录翻页">
-            <button id="prev" aria-label="上一页" title="上一页" disabled>‹</button>
-            <span id="page-label" aria-live="polite">1 / 1</span>
-            <button id="next" aria-label="下一页" title="下一页">›</button>
+          <nav class="pager" id="pager" aria-label="目录翻页">
+            <button id="prev" aria-label="上一页" title="上一页" disabled><svg aria-hidden="true" class="icon flip"><use href="#i-ar"/></svg></button>
+            <span id="page-label" aria-live="polite"></span>
+            <button id="next" aria-label="下一页" title="下一页"><svg aria-hidden="true" class="icon"><use href="#i-ar"/></svg></button>
           </nav>
         </section>
-        <aside class="catalog-aside">
-          <section class="calendar-panel">
+        <aside class="catalog-aside" id="rail">
+          <section class="calendar-panel" id="ticket">
             <div class="calendar-heading">
-              <h3>放映日历</h3>
+              <h3><svg aria-hidden="true" class="icon"><use href="#i-star"/></svg> 放映日历</h3>
             </div>
             <div class="calendar-month">
-              <button id="calendar-prev" aria-label="上个月">‹</button>
+              <button id="calendar-prev" aria-label="上个月"><svg aria-hidden="true" class="icon flip"><use href="#i-ar"/></svg></button>
               <strong id="calendar-month"></strong>
-              <button id="calendar-next" aria-label="下个月">›</button>
+              <button id="calendar-next" aria-label="下个月"><svg aria-hidden="true" class="icon"><use href="#i-ar"/></svg></button>
             </div>
             <div class="calendar-week"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>
             <div class="calendar-days" id="calendar-days"></div>
             <p class="calendar-occasion" id="calendar-occasion" hidden></p>
-            <div class="calendar-selected">
+            <div class="calendar-selected" id="stub">
               <span class="ticket-stamp"><span id="calendar-selected-date"></span><small id="calendar-selected-count"></small></span>
               <span class="ticket-notch" aria-hidden="true"></span>
-              <button id="calendar-today" title="回到最近上架日">最近</button>
+              <button id="calendar-today" title="回到最近上架日">最近<svg aria-hidden="true" class="icon"><use href="#i-ar"/></svg></button>
             </div>
           </section>
-          <section class="record-panel">
-            <div class="record-heading"><h3>結束バンド</h3><span class="audio-meter" id="audio-meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></div>
+          <section class="record-panel" id="player">
+            <div class="record-heading"><h3>結束バンド</h3><span class="audio-meter" id="audio-meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+              <button id="room-toggle" aria-label="听歌模式" aria-haspopup="dialog" title="听歌模式"><svg aria-hidden="true" class="icon"><use href="#i-expand"/></svg></button>
+            </div>
             <div class="turntable" id="turntable" aria-hidden="true">
               <div class="turntable-plate"><div class="vinyl"><div class="record-label"><img id="record-art" alt="" hidden></div></div></div>
               <svg class="deck-hardware" viewBox="0 0 216 192">
@@ -90,21 +126,20 @@
               <div><strong id="music-title"></strong><small id="music-album"></small></div>
             </div>
             <div class="music-transport">
-              <button id="music-prev" aria-label="上一首">‹</button>
-              <button id="music-play" aria-label="播放">▶</button>
-              <button id="music-next" aria-label="下一首">›</button>
+              <button id="music-prev" aria-label="上一首"><svg aria-hidden="true" class="icon flip"><use href="#i-skip"/></svg></button>
+              <button id="music-play" aria-label="播放"><svg aria-hidden="true" class="icon"><use href="#i-play"/></svg></button>
+              <button id="music-next" aria-label="下一首"><svg aria-hidden="true" class="icon"><use href="#i-skip"/></svg></button>
             </div>
             <input id="music-seek" type="range" min="0" max="1000" value="0" aria-label="播放进度">
             <div class="music-times"><span id="music-elapsed">0:00</span><span id="music-duration">—</span></div>
             <div class="music-bottom">
-              <label>音量<input id="music-volume" type="range" min="0" max="1" step="0.01" value="0.25" aria-label="音量"></label>
+              <button id="mute" aria-label="静音"><svg aria-hidden="true" class="icon"><use href="#i-sound"/></svg></button><input id="music-volume" type="range" min="0" max="1" step="0.01" value="0.25" aria-label="音量"><span id="volume-value">25%</span>
             </div>
             <p class="music-message" id="music-message" role="status"></p>
             <details class="music-queue" id="music-queue">
-              <summary>唱片架 <span id="music-count"></span></summary>
+              <summary><svg aria-hidden="true" class="icon"><use href="#i-list"/></svg>唱片架 <span id="music-count"></span></summary>
               <div id="music-track"></div>
             </details>
-            <audio id="music-audio" preload="none"></audio>
           </section>
         </aside>
       </div>
@@ -113,12 +148,13 @@
       <details>
         <summary>关于收录与更新</summary>
         <p id="collection-note"></p>
-        <p>作品经复核后上架，日历记录上架日。每天北京时间 12:00 更新采集数据，依赖本机开机联网。标注保存在当前浏览器。</p>
-        <p>页头为同人插画，唱片封面来自发行方曲库。</p>
+        <p>日历按上架日期归档，投稿日期和复核方式见笔记。每天北京时间 12:00 更新采集数据，依赖本机开机联网。</p>
+        <p>稍后看和个人标注仅存于此浏览器。导出标注只备份评分与笔记。</p>
       </details>
+      <time id="updated"></time>
       <div class="utility">
         <button id="export">导出标注</button>
-        <label class="filelabel">导入标注<input id="import" type="file" accept=".json" hidden></label>
+        <button id="import-open">导入标注</button><input id="import" type="file" accept=".json" hidden>
         <button id="undo">撤销上次</button>
         <a href="web/ecosystem-report.html">原调查报告</a>
         <a href="web/ecosystem-audit.html">标题筛选复核</a>
@@ -128,7 +164,35 @@
   <button class="jump-end" id="jump-end" aria-label="跳到页尾" title="跳到页尾">
     <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M10 3v10m-4-4 4 4 4-4M5 16h10"/></svg>
   </button>
-<dialog id="review-dialog"><form id="review-form"><h3 id="review-title">记录你的判断</h3><p class="review-note" id="review-note"></p><div class="form-columns"><div><label for="craft">制作的独到之处</label><select id="craft" required><option value="">暂不评分</option value="0">0 · 缺乏打磨</option><option value="1">1 · 合格</option><option value="2">2 · 明显独到</option><option value="3">3 · 出色且难替代</option></select></div><div><label for="resonance">表达带来的共鸣</label><select id="resonance" required><option value="">暂不评分</option><option value="0">0 · 无感</option><option value="1">1 · 有趣但浅</option><option value="2">2 · 留下清楚回响</option><option value="3">3 · 强烈且持久</option></select></div></div><label for="reason">主要认可理由</label><select id="reason" required><option value="">请选择</option><option value="craft_expression">制作 / 表达本身</option><option value="sentiment_only">主要是感动 / 同情</option><option value="effort_only">主要是辛苦 / 肝</option><option value="utility_only">主要是有用 / 想收藏</option><option value="other">其他 / 不认可</option></select><label for="evidence">具体片段与理由</label><textarea id="evidence" required maxlength="2000" placeholder="哪一段、哪种处理，让你留下了这个判断？"></textarea><label class="checked"><input type="checkbox" id="watched" required>我已经观看，足以作出判断</label><div class="dialog-actions"><button type="submit">保存判断</button><button type="button" id="clear-review">移除判断</button><button type="button" id="close-review">返回浏览</button></div></form></dialog>
+  <audio id="music-audio" preload="none"></audio>
+  <dialog id="listening-room" aria-label="听歌模式"></dialog>
+  <div id="toast" role="status" hidden></div>
+  <dialog id="review-dialog" aria-labelledby="review-title">
+    <button type="button" id="close-review" aria-label="关闭笔记" autofocus><svg aria-hidden="true" class="icon"><use href="#i-close"/></svg></button>
+    <div class="note-top">
+      <img id="note-cover" width="154" height="96" alt="">
+      <div><h3 id="review-title"></h3><div id="note-owner"></div></div>
+    </div>
+    <div class="note-text" id="note-text">
+      <div><strong>收录笔记</strong><small id="note-basis"></small></div>
+      <p class="review-note" id="review-note"></p>
+    </div>
+    <div class="note-actions">
+      <button type="button" id="edit-review" aria-expanded="false" aria-controls="review-form"></button>
+      <a id="note-watch" target="_blank" rel="noopener noreferrer">去 B 站观看 <svg aria-hidden="true" class="icon"><use href="#i-external"/></svg></a>
+    </div>
+    <form id="review-form" hidden>
+      <p>制作和共鸣均达 2 分，且认可作品本身的表达，就会加入「我的认可」。</p>
+      <div class="form-columns">
+        <div><label for="craft">制作的独到之处</label><select id="craft" required><option value="">请选择</option value="0">0 · 缺乏打磨</option><option value="1">1 · 合格</option><option value="2">2 · 明显独到</option><option value="3">3 · 出色且难替代</option></select></div>
+        <div><label for="resonance">表达带来的共鸣</label><select id="resonance" required><option value="">请选择</option><option value="0">0 · 无感</option><option value="1">1 · 有趣但浅</option><option value="2">2 · 留下清楚回响</option><option value="3">3 · 强烈且持久</option></select></div>
+      </div>
+      <label for="reason">主要认可理由</label><select id="reason" required><option value="">请选择</option><option value="craft_expression">制作 / 表达本身</option><option value="sentiment_only">主要是感动 / 同情</option><option value="effort_only">主要是辛苦 / 肝</option><option value="utility_only">主要是有用 / 想收藏</option><option value="other">其他 / 不认可</option></select>
+      <label for="evidence">具体片段与理由</label><textarea id="evidence" required maxlength="2000" placeholder="哪一段、哪种处理，让你留下了这个判断？"></textarea>
+      <label class="checked"><input type="checkbox" id="watched" required>我已看过这部作品</label>
+      <div class="dialog-actions"><button type="submit">保存判断</button><button type="button" id="clear-review">移除判断</button></div>
+    </form>
+  </dialog>
 
   <script id="payload" type="application/json">__BOOT__</script>
   <script>__UI__</script>

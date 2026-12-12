@@ -7,7 +7,7 @@ import re
 import shutil
 from work_identity import same_work
 
-VERSION = "bocchi-v9"
+VERSION = "bocchi-v10"
 CHUNK_SIZE = 96
 PAGE_SIZE = 24
 FIELDS = ("bvid", "title", "owner", "pic", "dur", "pubdate", "view",
@@ -174,9 +174,11 @@ def build_site(rows, meta, output, root, filename="god-shelf.html", experiment=N
             if (root / "data/review/last_success.json").exists() else None}
     template = (root / "engine/discovery_template.html").read_text(encoding="utf-8")
     style = (root / "engine/discovery.css").read_text(encoding="utf-8")
+    # The stylesheet is shared across daily builds and lives one level below the page.
+    style_path = asset(folder, ".css", style.replace('url("assets/', 'url("../assets/'))
     js = (root / "engine/discovery_ui.js").read_text(encoding="utf-8")
     companion = (root / "engine/discovery_companion.js").read_text(encoding="utf-8") if (root / "engine/discovery_companion.js").exists() else ""
-    html = template.replace("__STYLE__", style).replace("__BOOT__", compact_json(boot)).replace("__UI__", js+"\n"+companion)
+    html = template.replace("__STYLE__", style_path).replace("__BOOT__", compact_json(boot)).replace("__UI__", js+"\n"+companion)
     encoded = html.encode("utf-8")
     if len(encoded) > 150000:
         raise ValueError("Bootstrap exceeds 150 KB performance budget")
@@ -184,13 +186,13 @@ def build_site(rows, meta, output, root, filename="god-shelf.html", experiment=N
     # Public builds purge stale chunks so a withdrawn title also leaves search.
     # Private builds keep one prior generation for in-flight page loads.
     current = {p.split("/")[-1] for s in stream_meta.values() for p in s["chunks"]}
-    current.update((index.split("/")[-1], worker_path.split("/")[-1]))
+    current.update((index.split("/")[-1], worker_path.split("/")[-1], style_path.split("/")[-1]))
     manifest_path = output / "discovery-assets.json"
     previous = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.exists() else {}
     preceding = [] if curated else previous.get("current", [])
     keep = current | set(preceding)
     for path in folder.iterdir():
-        if path.name not in keep and path.is_file() and re.fullmatch(r"[a-f0-9]{20}\.(?:js|json|worker\.js)", path.name):
+        if path.name not in keep and path.is_file() and re.fullmatch(r"[a-f0-9]{20}\.(?:js|json|worker\.js|css)", path.name):
             path.unlink()
     manifest_path.write_text(json.dumps({"current": sorted(current), "previous": preceding}), encoding="utf-8")
     summary = {"version": VERSION, "html_bytes": len(encoded), "initial_rows": len(boot["initial"]),

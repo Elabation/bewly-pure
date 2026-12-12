@@ -15,6 +15,20 @@ function rememberTicket(day) {
  lastTicket = day;
  try { localStorage.setItem('bili_last_ticket', day); } catch {}
 }
+function stamp(day,preview=false){
+  $('calendar-selected-date').textContent=day?date(day):'暂无上架';
+  $('calendar-selected-count').textContent=((BOOT.calendar||{})[day]||0)+' '+calendarUnit;
+  $('stub').dataset.preview=String(preview);
+}
+function previewDay(event){
+  const day=event.target.closest('[data-day]')?.dataset.day;
+  if(day&&BOOT.calendar[day]) stamp(day,true);
+  else stamp(activeDay);
+}
+$('calendar-days').addEventListener('pointerover',previewDay);
+$('calendar-days').addEventListener('focusin',previewDay);
+$('calendar-days').addEventListener('pointerleave',()=>stamp(activeDay));
+$('calendar-days').addEventListener('focusout',()=>stamp(activeDay));
 function paintCalendar(){
  const year=Number(calendarMonth.slice(0,4)),month=Number(calendarMonth.slice(4,6)),offset=(new Date(year,month-1,1).getDay()+6)%7,days=new Date(year,month,0).getDate();
  $('calendar-month').textContent=year+' / '+String(month).padStart(2,'0');
@@ -24,10 +38,11 @@ function paintCalendar(){
    const count = (BOOT.calendar || {})[key] || 0;
    const occasion = bandDates[key.slice(4)];
    const label = count + calendarUnit + (occasion ? ' · ' + occasion[0] : '');
-   const classes = [key === activeDay ? 'chosen' : '', count ? 'has-entry' : '', count && key === lastTicket ? 'last-ticket' : '', occasion ? 'band-date ' + occasion[1] : ''].join(' ');
-   html += `<button data-day="${key}" ${count ? '' : 'disabled'} class="${classes}" aria-pressed="${key === activeDay}" aria-label="${year}年${month}月${day}日，${label}" title="${label}">${day}</button>`;
+   const classes = [key === activeDay && calendarFilter ? 'chosen' : key === BOOT.latest_day ? 'latest' : '', count ? 'has-entry' : '', count && key === lastTicket ? 'last-ticket' : '', occasion ? 'band-date ' + occasion[1] : ''].join(' ');
+   html += `<button data-day="${key}" ${count ? '' : 'disabled'} class="${classes}" aria-pressed="${calendarFilter && key === activeDay}" aria-label="${year}年${month}月${day}日，${label}">${day}</button>`;
  }
- $('calendar-days').innerHTML=html;$('calendar-selected-date').textContent=activeDay?date(activeDay):'暂无上架';$('calendar-selected-count').textContent=((BOOT.calendar||{})[activeDay]||0)+' '+calendarUnit;
+ $('calendar-days').innerHTML=html;
+ stamp(activeDay);
  const dates = Object.entries(bandDates).sort();
  const monthEvent = dates.find(([day]) => day.slice(0, 2) === calendarMonth.slice(4));
  const upcoming = dates.find(([day]) => day.slice(0, 2) > calendarMonth.slice(4)) || dates[0];
@@ -49,10 +64,25 @@ $('calendar-occasion').addEventListener('click', event => {
   calendarMonth = calendarMonth.slice(0, 4) + month;
   paintCalendar();
 });
-$('calendar-days').addEventListener('click',e=>{const b=e.target.closest('[data-day]');if(!b||b.disabled)return;activeDay=b.dataset.day;rememberTicket(activeDay);calendarFilter=true;tab='daily';page=0;query='';$('search').value='';clearTimeout(searchTimer);paintCalendar();render();});
-$('calendar-today').addEventListener('click',()=>{if(!BOOT.latest_day)return;activeDay=BOOT.latest_day;rememberTicket(activeDay);calendarFilter=true;calendarMonth=activeDay.slice(0,6);tab='daily';page=0;query='';$('search').value='';clearTimeout(searchTimer);paintCalendar();render();});
-paintCalendar();
 
+function selectDay(day){
+  if(!day)return;
+  resetInputs();
+  rememberTicket(day);
+  activeDay=day;
+  calendarFilter=true;
+  calendarMonth=day.slice(0,6);
+  tab='daily';
+  paintCalendar();
+  render();
+  scrollToCatalog();
+}
+$('calendar-days').addEventListener('click',e=>{
+  const b=e.target.closest('[data-day]');
+  if(b&&!b.disabled)selectDay(b.dataset.day);
+});
+$('calendar-today').addEventListener('click',()=>selectDay(BOOT.latest_day));
+paintCalendar();
 const hero = $('interactive-hero');
 const expandThreshold = 56;
 let wheelPull = 0, heroOffset = 0, heroTarget = 0, heroVelocity = 0;
@@ -92,7 +122,7 @@ function resetHero() {
   moveHero(0);
 }
 window.addEventListener('wheel', event => {
-  if (event.ctrlKey || event.shiftKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
+  if ($('review-dialog').open || $('listening-room').open || event.target?.closest?.('#music-track,select') || event.ctrlKey || event.shiftKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
   if (event.deltaY > 0) {
     resetHero();
     return;
@@ -112,11 +142,36 @@ window.addEventListener('wheel', event => {
 window.addEventListener('scroll', () => {
   if (window.scrollY > 1) resetHero();
 }, {passive: true});
-$('jump-end').addEventListener('click', () => {
-  resetHero();
-  window.scrollTo(0, document.documentElement.scrollHeight);
-});
 
+const jump=$('jump-end');
+function syncJump(){
+  const end=window.scrollY+window.innerHeight>=document.documentElement.scrollHeight-8;
+  jump.dataset.up=String(end);
+  jump.title=end?'回到顶部':'跳到页尾';
+  jump.setAttribute?.('aria-label',jump.title);
+}
+window.addEventListener('scroll',syncJump,{passive:true});
+window.addEventListener('resize',syncJump);
+if(window.ResizeObserver){
+  new window.ResizeObserver(syncJump).observe(document.body);
+  // Only pin the whole rail when every control fits below navigation.
+  const rail=$('rail');
+  const fitRail=()=>{
+    const style=window.getComputedStyle(rail);
+    const height=$('ticket').offsetHeight+$('player').offsetHeight+
+      parseFloat(style.paddingTop)+parseFloat(style.rowGap)+$('bar').offsetHeight+8;
+    rail.dataset.fits=String(height<=window.innerHeight);
+  };
+  const resize=new window.ResizeObserver(fitRail);
+  resize.observe($('ticket'));
+  resize.observe($('player'));
+  window.addEventListener('resize',fitRail);
+}
+syncJump();
+jump.addEventListener('click',()=>{
+  resetHero();
+  window.scrollTo(0,jump.dataset.up==='true'?0:document.documentElement.scrollHeight);
+});
 const audio = $('music-audio');
 const deck = $('turntable');
 const trackList = $('music-track');
@@ -185,7 +240,8 @@ function musicList() {
 }
 
 function paintTrack(track) {
-  $('music-title').textContent = track.title;
+  $('music-title').textContent = $('mini-title').textContent = track.title;
+  if(track.art) $('mini-art').src=track.art;
   const edition = track.album === track.title ? '单曲' : track.album;
   $('music-album').textContent = edition + ' · ' + track.side + track.number;
   deck.dataset.side = track.side;
@@ -201,8 +257,11 @@ function paintTrack(track) {
 }
 
 function paintTransport(active) {
-  $('music-play').textContent = active ? 'Ⅱ' : '▶';
-  $('music-play').setAttribute('aria-label', active ? '暂停' : '播放');
+  const label=active?'暂停':'播放';
+  for(const id of ['music-play','mini-play']){
+    $(id).innerHTML=icon(active?'pause':'play');
+    $(id).setAttribute?.('aria-label',label);
+  }
 }
 
 function parkArm() {
@@ -218,6 +277,8 @@ function paintProgress() {
     ? Math.min(1, audio.currentTime / duration) : 0;
   $('music-elapsed').textContent = musicTime(audio.currentTime);
   $('music-seek').value = String(fraction * 1000);
+  $('music-seek').style?.setProperty('--played',fraction*100+'%');
+  $('music-seek').setAttribute?.('aria-valuetext',musicTime(audio.currentTime)+' / '+musicTime(duration));
   deck.style.setProperty('--arm-angle', (18 + fraction * 10) + 'deg');
 }
 
@@ -240,6 +301,7 @@ function loadTrack(index, play = false) {
   trackIndex = (index + musicTracks.length) % musicTracks.length;
   deck.dataset.changing = 'true';
   $('music-queue').dataset.changing = 'true';
+  $('music-seek').disabled=true;
   paintTransport(play);
   changeTimer = setTimeout(() => {
   const track = musicTracks[trackIndex];
@@ -247,6 +309,7 @@ function loadTrack(index, play = false) {
   paintTrack(track);
   $('music-message').textContent = '';
   $('music-seek').value = '0';
+  $('music-seek').style?.setProperty('--played','0%');
   $('music-seek').disabled = true;
   $('music-elapsed').textContent = '0:00';
   $('music-duration').textContent = '—';
@@ -260,6 +323,7 @@ function loadTrack(index, play = false) {
 
 audio.addEventListener('play', () => {
   paintTransport(true);
+  $('mini').hidden=false;
   deck.classList.add('arm-cued');
 });
 audio.addEventListener('playing', () => {
@@ -276,7 +340,7 @@ audio.addEventListener('waiting', () => {
   $('music-message').textContent = '正在缓冲…';
 });
 audio.addEventListener('pause', () => {
-  if (!audio.paused) return;
+  if (!audio.paused || changingTrack) return;
   clearTimeout(cueTimer);
   deck.classList.remove('playing', 'arm-down');
   paintTransport(false);
@@ -294,7 +358,7 @@ audio.addEventListener('loadedmetadata', () => {
 });
 audio.addEventListener('timeupdate', paintProgress);
 audio.addEventListener('ended', () => loadTrack(trackIndex + 1, true));
-audio.volume = .25;
+
 
 $('music-play').addEventListener('click', () => {
   if (!musicTracks.length) return;
@@ -315,7 +379,7 @@ trackList.addEventListener('click', event => {
   if (!button) return;
   const index = Number(button.dataset.track);
   prepareMeter();
-  if (index !== trackIndex || !audio.src || audio.error) loadTrack(index, true);
+  if (changingTrack || index !== trackIndex || !audio.src || audio.error) loadTrack(index, true);
   else if (audio.paused) startMusic();
 });
 $('music-seek').addEventListener('input', () => {
@@ -324,7 +388,36 @@ $('music-seek').addEventListener('input', () => {
     paintProgress();
   }
 });
-$('music-volume').addEventListener('input', () => { audio.volume = Number($('music-volume').value); });
+
+function setVolume(value){
+  audio.volume=value;
+  $('music-volume').value=String(value);
+  $('music-volume').style?.setProperty('--played',value*100+'%');
+  $('volume-value').textContent=Math.round(value*100)+'%';
+  $('mute').innerHTML=icon(value?'sound':'mute');
+  $('mute').setAttribute?.('aria-label',value?'静音':'取消静音');
+  if(value>0) lastVolume=value;
+}
+let lastVolume=.25;
+try{
+  const old=localStorage.getItem('bili_shelf_volume');
+  if(old!==null&&Number(old)>0&&Number(old)<=1)lastVolume=Number(old);
+}catch{}
+setVolume(lastVolume);
+$('music-volume').addEventListener('input',()=>{
+  setVolume(Number($('music-volume').value));
+  try{localStorage.setItem('bili_shelf_volume',String(lastVolume));}catch{}
+});
+$('mute').addEventListener('click',()=>setVolume(audio.volume?0:lastVolume));
+$('mini-open').addEventListener('click',()=>deck.scrollIntoView({block:'center'}));
+$('mini-next').addEventListener('click',()=>$('music-next').click());
+$('mini-play').addEventListener('click',()=>$('music-play').click());
+$('music-queue').addEventListener('toggle',()=>{
+  if(!$('music-queue').open)return;
+  const current=trackList.querySelector('[aria-current=true]');
+  if(current)trackList.scrollTop=current.getBoundingClientRect().top-trackList.getBoundingClientRect().top+trackList.scrollTop-100;
+  if(!$('listening-room').open) requestAnimationFrame(()=>$('music-queue').scrollIntoView({block:'nearest'}));
+});
 musicList();
 if (musicTracks.length) {
   paintTrack(musicTracks[0]);
@@ -334,3 +427,46 @@ if (musicTracks.length) {
   for (const id of ['music-prev', 'music-play', 'music-next', 'music-seek', 'music-volume']) $(id).disabled = true;
   $('music-message').textContent = '暂无曲目';
 }
+
+// Keep the audio in the document while the existing controls move into the listening room.
+const room=$('listening-room');
+const player=$('player');
+const roomButton=$('room-toggle');
+let restoreY=0;
+function movePlayer(container){
+  const vinyl=deck.querySelector('.vinyl');
+  const angle=vinyl.getAnimations()[0]?.currentTime;
+  container.appendChild(player);
+  const spin=vinyl.getAnimations()[0];
+  if(spin&&angle!=null)spin.currentTime=angle;
+}
+function leaveRoom(){
+  if(!room.open)return;
+  room.close();
+  movePlayer($('rail'));
+  roomButton.innerHTML=icon('expand');
+  roomButton.title='听歌模式';
+  roomButton.setAttribute('aria-label',roomButton.title);
+  window.scrollTo(0,restoreY);
+  roomButton.focus({preventScroll:true});
+}
+roomButton.addEventListener('click',()=>{
+  if(room.open){leaveRoom();return;}
+  restoreY=window.scrollY;
+  resetHero();
+  roomButton.innerHTML=icon('close');
+  roomButton.title='返回目录 (Esc)';
+  roomButton.setAttribute('aria-label',roomButton.title);
+  room.showModal();
+  movePlayer(room);
+  roomButton.focus({preventScroll:true});
+});
+room.addEventListener('cancel',e=>{e.preventDefault();leaveRoom();});
+room.addEventListener('click',e=>{if(e.target===room)leaveRoom();});
+room.addEventListener('keydown',e=>{
+  if(e.ctrlKey||e.altKey||e.metaKey||e.target.matches('input'))return;
+  if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
+    e.preventDefault();
+    $(e.key==='ArrowRight'?'music-next':'music-prev').click();
+  }
+});

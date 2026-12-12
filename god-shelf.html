@@ -4,354 +4,103 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#241b21">
-  <title>每日视频目录</title>
-  <style>:root {
-  color-scheme: dark;
-  --paper: #241b21;
-  --panel: #2a2026;
-  --ink: #f5e9e7;
-  --muted: #d7bdc3;
-  --line: #b0928470;
-  --pink: #ee9fbe;
-  --blue: #78bad7;
-  --yellow: #f4cf65;
-  --red: #cf6964;
-  font-family: "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
-  font-synthesis: none;
-}
-* { box-sizing: border-box; }
-[hidden] { display: none !important; }
-body { margin: 0; background: var(--paper); color: var(--ink); font-size: 14px; line-height: 1.55; isolation: isolate; }
-body::before {
-  content: ""; position: fixed; inset: 0; pointer-events: none; z-index: -1;
-  background: linear-gradient(180deg,#281d2670,#22182042 60%,#21171e28),
-    url("assets/livehouse-room-v8.webp") center / cover no-repeat;
-}
-button, input, select, textarea { font: inherit; color: inherit; }
-button { cursor: pointer; }
-button:disabled { cursor: default; }
-a { color: inherit; text-decoration: none; }
-button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible {
-  outline: 2px solid var(--pink); outline-offset: 3px;
-}
-.hero {
-  --pull: 0;
-  --rest: clamp(220px, 28vw, 510px);
-  --expanded: max(var(--rest), min(56.25vw, 82svh));
-  --travel: calc(var(--expanded) - var(--rest));
-  height: calc(var(--rest) + var(--pull) * var(--travel));
-  position: relative; overflow: hidden; overflow-anchor: none;
-  isolation: isolate;
-}
-.hero-art {
-  position: absolute; width: 100%; height: 100%; inset: 0;
-  object-fit: cover; object-position: 20% 20%;
-}
-.hero::after {
-  position: absolute; content: ""; inset: 0; pointer-events: none;
-  background: linear-gradient(0deg,#24191f 0,#24191f99 12px,transparent 47px),
-    linear-gradient(#21192188,transparent 64px);
-}
-.top {
-  position: relative; z-index: 1; width: min(100% - 64px, 1680px); margin: auto;
-  min-height: 45px; display: flex; align-items: center; justify-content: space-between;
-  color: #fff2f5; font-size: 11px;
-}
-.clip-mark { display: flex; gap: 4px; transform: rotate(-11deg); }
-.clip-mark i { width: 11px; height: 11px; border-radius: 1px; background: var(--blue); box-shadow: 1px 2px #20182266; }
-.clip-mark i:last-child { background: var(--yellow); transform: translateY(5px); }
-.shell { width: min(100% - 64px, 1680px); margin: 0 auto; position: relative; }
-.control-band {
-  background: #24191f; border-bottom: 1px solid #aa7e6680;
-  margin-bottom: 16px; box-shadow: 0 10px 22px #1d141a60;
-}
-.controls {
-  display: flex; justify-content: space-between; align-items: center; gap: 14px;
-  width: min(100% - 64px, 1680px); margin: auto; padding: 0 10px;
-}
-.tabs { display: flex; gap: 18px; }
-.tabs button, .calendar-panel button, .record-panel button, .utility button, .pager button {
-  border: 0; background: none;
-}
-.tabs button { padding: 13px 0 11px; border-bottom: 2px solid transparent; color: var(--muted); white-space: nowrap; }
-.tabs button.on { border-color: var(--pink); color: var(--ink); }
-.tabs button { position: relative; }
-.saved-clip { display: none; position: absolute; right: -7px; top: 6px; width: 7px; height: 7px; background: var(--blue); rotate: -14deg; box-shadow: 5px 3px 0 var(--yellow); }
-[data-filled=true] .saved-clip { display: block; }
-.searchbox { width: min(270px, 40%); position: relative; }
-.searchbox span { position: absolute; inset: 5px auto auto 8px; color: var(--muted); }
-.searchbox input { width: 100%; border: 1px solid var(--line); border-radius: 3px; padding: 5px 8px 5px 25px; background: #20181c; font-size: 12px; }
-.catalog-layout { display: grid; grid-template-columns: minmax(0,1fr) 234px; gap: 18px; align-items: start; }
-.catalog-main, .calendar-panel, .record-panel { border: 1px solid var(--line); }
-.catalog-main { min-width: 0; padding: 14px 17px; --muted: #ead5db; background: linear-gradient(90deg,#21192059,#21192080 55%); }
-.section-heading { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 14px; }
-.section-heading h2, .calendar-heading h3, .record-heading h3 { margin: 0; font-weight: 600; }
-.section-heading h2 { font-size: 17px; }
-.section-heading p { margin: 2px 0 0; }
-.section-heading p, .page-label, .notice { color: var(--muted); font-size: 12px; }
-.notice:empty { display: none; }
-.grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 18px 12px; }
-.card { min-width: 0; }
-.cover { display: block; overflow: hidden; border-radius: 3px; aspect-ratio: 16 / 10; position: relative; background: #483039; }
-.cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.duration, .corner { position: absolute; font-size: 10px; background: #262027d9; color: #fff; border-radius: 2px; padding: 1px 5px; }
-.duration { bottom: 5px; right: 5px; font-variant-numeric: tabular-nums; }
-.corner { left: 5px; top: 5px; }
-.card-title { font-size: 14px; font-weight: 400; line-height: 1.48; margin: 7px 0 4px; min-height: 2.96em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.card-title:hover, .card-actions button:hover, .utility a:hover { color: var(--pink); }
-.card-meta, .card-actions { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; color: var(--muted); font-size: 11px; }
-.card-meta .owner { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.card-meta > :last-child, .card-actions button { flex-shrink: 0; }
-.card-actions { margin-top: 3px; font-size: 10px; }
-.card-actions button { border: 0; background: none; padding: 2px 0 2px 5px; }
-.empty { grid-column: 1 / -1; padding: 28px 0; color: var(--muted); }
-.search-empty { display: grid; justify-items: center; gap: 8px; padding: 24px 0 18px; }
-.search-empty svg { width: 112px; height: auto; }
-.search-empty p { margin: 0; color: var(--ink); }
-.search-empty button { border: 0; background: none; padding: 4px 8px; color: var(--muted); font-size: 12px; text-decoration: underline; text-underline-offset: 4px; }
-.search-empty button:hover { color: var(--pink); }
-.pager { display: flex; justify-content: center; align-items: center; margin-top: 18px; gap: 3px; }
-.pager button, .pager span { min-width: 36px; min-height: 34px; display: grid; place-items: center; }
-.pager button { border: 1px solid var(--line); border-radius: 50%; background: #3b2a34; font-size: 17px; }
-.pager button:not(:disabled):hover { background: #654254; }
-.pager button:disabled { color: #9a7d87; background: transparent; border-color: transparent; }
-.pager span { padding: 0 13px; font-variant-numeric: tabular-nums; color: var(--muted); }
-.catalog-aside { display: grid; gap: 13px; min-width: 0; }
-.calendar-panel {
-  --stub-height: 37px;
-  --tear-line: calc(var(--stub-height) + 1px);
-  padding: 13px 12px 0; position: relative; border-radius: 5px;
-  background: repeating-linear-gradient(0deg,#d7b58b05 0 1px,transparent 1px 4px),linear-gradient(148deg,#40302e,#302324 69%);
-  mask:
-    radial-gradient(circle at left calc(100% - var(--tear-line)),transparent 5px,#000 5.6px),
-    radial-gradient(circle at right calc(100% - var(--tear-line)),transparent 5px,#000 5.6px),
-    linear-gradient(#000 0 0) top / 100% calc(100% - var(--tear-line) - 4px) no-repeat,
-    linear-gradient(#000 0 0) bottom / 100% calc(var(--tear-line) - 4px) no-repeat,
-    radial-gradient(circle,transparent 1.25px,#000 1.75px) center bottom calc(var(--tear-line) - 4px) / 7px 8px repeat-x;
-  mask-composite: intersect, intersect, add, add;
-}
-.calendar-heading, .record-heading, .calendar-month, .calendar-selected, .music-times, .music-bottom { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-.calendar-heading {
-  min-height: 48px; margin: -13px -12px 8px; padding: 0 12px; border-radius: 4px 4px 0 0;
-  border-bottom: 1px solid #b18767;
-  background: linear-gradient(90deg,#211719f5 0%,#2117194d 52%,transparent 77%),
-    url("assets/calendar-ticket-v1.jpg") right 72% / cover no-repeat #211719;
-}
-.calendar-heading h3, .record-heading h3 { font-size: 13px; }
-.calendar-month strong { font-weight: 600; font-variant-numeric: tabular-nums; }
-.calendar-month button { min-width: 28px; min-height: 27px; font-size: 19px; color: var(--muted); }
-.calendar-month button:disabled { opacity: .32; }
-.calendar-week, .calendar-days { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); text-align: center; gap: 1px; }
-.calendar-week { color: var(--muted); font-size: 10px; margin: 5px 0 2px; }
-.calendar-days button, .calendar-blank { min-height: 25px; font-size: 11px; position: relative; z-index: 0; font-variant-numeric: tabular-nums; }
-.calendar-days button:disabled { color: #af939b; }
-.calendar-days button.has-entry::before { content: ""; position: absolute; z-index: -1; inset: 2px 3px; border: 1px solid #bf8a8990; border-radius: 2px; rotate: -6deg; background: #b86c6a10; }
-.calendar-days button.has-entry { color: #f3d6c2; }
-.calendar-days button.chosen { color: #ffe0d1; font-weight: 600; }
-.calendar-days button.chosen::before { border: 1px solid #e0a1a4; box-shadow: inset 0 0 0 2px #40302e,inset 0 0 0 3px #e0a1a440; background: #bf777836; }
-.calendar-days button.last-ticket::after { content: ""; position: absolute; width: 6px; height: 6px; right: 2px; top: 1px; background: linear-gradient(225deg,#e1b890 0 49%,#644c3b 51%); clip-path: polygon(0 0,100% 100%,0 100%); }
-.calendar-days .band-date { box-shadow: inset 0 -2px var(--band); }
-.band-date.hitori { --band: #d998b7; }
-.band-date.kita { --band: var(--red); }
-.band-date.nijika { --band: var(--yellow); }
-.band-date.ryo { --band: var(--blue); }
-.calendar-occasion { color: #ebc2a0; font-size: 10px; margin: 8px 0 0; }
-.calendar-occasion button { padding: 0; color: inherit; text-align: left; }
-.calendar-occasion button:hover { color: var(--pink); }
-.calendar-selected { height: var(--stub-height); margin: 10px -12px 0; padding: 0 11px; background: #503a31; border-radius: 0 0 4px 4px; color: #f3d7ba; font-size: 11px; }
-.calendar-selected .ticket-stamp { display: flex; align-items: baseline; gap: 7px; font-variant-numeric: tabular-nums; }
-.ticket-stamp > span { border: 1px solid #d3aa8a76; padding: 1px 3px; font-size: 10px; letter-spacing: .025em; rotate: -2deg; }
-.ticket-stamp small { font-size: 10px; }
-.ticket-notch { display: block; margin-left: auto; width: 5px; height: 14px; background: repeating-linear-gradient(0deg,#d3aa8a77 0 1px,transparent 1px 3px); }
-.calendar-selected button { color: #f4c9a8; padding: 0; }
-.record-panel { padding: 12px; background: linear-gradient(135deg,#43303b28,transparent 50%),#251b23ed; border-radius: 4px; box-shadow: inset 0 1px #d3bbad16,0 3px 8px #18101922; }
-.record-heading { margin-bottom: 10px; }
-.audio-meter { width: 36px; height: 13px; display: flex; align-items: end; gap: 2px; }
-.audio-meter i { width: 3px; height: 100%; background: #ccae87; transform-origin: bottom; transform: scaleY(calc(.08 + var(--v0,0)*.92)); transition: transform .09s linear; opacity: .75; }
-.audio-meter i:nth-child(2) { transform: scaleY(calc(.08 + var(--v1,0)*.92)); }
-.audio-meter i:nth-child(3) { transform: scaleY(calc(.08 + var(--v2,0)*.92)); }
-.audio-meter i:nth-child(4) { transform: scaleY(calc(.08 + var(--v3,0)*.92)); }
-.audio-meter i:nth-child(5) { transform: scaleY(calc(.08 + var(--v4,0)*.92)); }
-.audio-meter i:nth-child(6) { transform: scaleY(calc(.08 + var(--v5,0)*.92)); }
-.audio-meter i:nth-child(7) { transform: scaleY(calc(.08 + var(--v6,0)*.92)); }
-.record-panel label, .music-message { font-size: 10px; color: var(--muted); }
-.turntable { aspect-ratio: 216 / 192; overflow: hidden; position: relative; background: linear-gradient(135deg,#523a40,#2f252a 73%); border-radius: 3px; box-shadow: inset 0 0 0 1px #876b6e, inset 0 -3px #181419; }
-.turntable-plate {
-  position: absolute; left: 5.56%; top: 5.21%; width: 75.93%; aspect-ratio: 1; border-radius: 50%;
-  background: repeating-radial-gradient(circle,#6b5a5a 0 1px,#3f3438 1.5px 2px);
-  box-shadow: inset 0 0 0 1px #b29b92, inset 0 0 0 3px #44363c, 0 5px 12px #100a0ebf;
-}
-.vinyl { width: 98%; height: 98%; margin: 1%; border-radius: 50%; display: grid; place-items: center; animation: vinyl 6s linear infinite paused; background: conic-gradient(from 26deg,#ddd0bc00,#d8b9a23b 26deg,#fff0 48deg,#fff0 174deg,#bca2aa4f 211deg,#fff0 238deg),repeating-radial-gradient(circle,#191519 0 1px,#322a30 1.5px 2px,#211b21 2.5px 3px); transition: opacity .22s,translate .22s cubic-bezier(.2,.7,.2,1); }
-.turntable[data-changing=true] .vinyl { opacity: 0; translate: -25% -6%; transition-delay: .1s; }
-.record-label { position: relative; width: 45%; aspect-ratio: 1; display: grid; place-items: center; overflow: hidden; border-radius: 50%; background: #7e576c; box-shadow: 0 0 0 1px var(--side-color,#9b7d80), 0 0 0 4px #171319; }
-.record-label img { position: absolute; width: 100%; height: 100%; object-fit: cover; }
-.record-label::after { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: inset 0 0 12px #22131d55; }
-.turntable-plate::after { content: ""; position: absolute; top: 50%; left: 50%; translate: -50% -50%; width: 5px; height: 5px; border-radius: 50%; background: #c5b3aa; box-shadow: 0 1px 2px #140e14; }
-.deck-hardware { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.arm-base { fill: #33272c; stroke: #967d76; stroke-width: 1.5; }
-.arm-rest { fill: #54434a; stroke: #ad9690; stroke-width: 1.5; stroke-linecap: round; }
-.tonearm { transform-origin: 193px 29px; transform: rotate(-8deg); transition: transform .44s cubic-bezier(.24,.68,.24,1) .16s; }
-.tonearm > path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
-.arm-shadow { stroke: #1a1118; stroke-width: 7; translate: 2px 3px; opacity: .7; transition: translate .16s, opacity .16s; }
-.arm-shaft { stroke: #b0a3a1; stroke-width: 4.5; }
-.arm-highlight { stroke: #e7d8c9; stroke-width: 1; }
-.counterweight { fill: #6e6063; stroke: #b6a29a; }
-.arm-bearing { fill: #6c5a60; stroke: #d1bfb2; }
-.headshell rect { fill: #54444e; stroke: #bca9a2; }
-.headshell path { fill: none; stroke: #cbaca5; stroke-linecap: round; }
-.stylus-tip { fill: #f6cfa1; opacity: .42; transition: opacity .16s; }
-.arm-cued .tonearm { transform: rotate(var(--arm-angle,18deg)); transition-delay: 0s; }
-.arm-down .arm-shadow { translate: 1px 1px; opacity: .45; transition-delay: .32s; }
-.arm-down .stylus-tip { opacity: 1; transition-delay: .32s; }
-.power-led { position: absolute; left: 12px; bottom: 7px; width: 4px; height: 4px; border-radius: 50%; background: #786873; }
-.deck-side { position: absolute; bottom: 6px; right: 9px; font-size: 9px; color: var(--side-color,#ead0ba); letter-spacing: .07em; }
-.deck-strobe { position: absolute; left: 18px; bottom: 6px; width: 36px; height: 3px; background: repeating-linear-gradient(90deg,#a58d9e 0 1px,transparent 1px 4px); }
-.playing .vinyl { animation-play-state: running; }
-.arm-cued .power-led { background: #f3ae80; box-shadow: 0 0 5px #e98d6e; }
-@keyframes vinyl { to { transform: rotate(360deg); } }
-.music-sleeve { display: flex; align-items: center; gap: 10px; margin: 13px 0 9px; min-width: 0; }
-.music-sleeve img { width: 64px; height: 64px; flex: 0 0 64px; object-fit: cover; background: #4d3243; border: 1px solid #dacdb150; box-shadow: 2px 1px #221a21,3px 2px #9b83794a,5px 4px 8px #120c1380; }
-.music-sleeve div { min-width: 0; }
-.music-sleeve strong, .music-sleeve small { display: block; overflow-wrap: anywhere; }
-.music-sleeve strong { font-size: 11px; font-weight: 600; }
-.music-sleeve small { font-size: 10px; color: var(--muted); }
-.music-transport { display: flex; justify-content: center; align-items: center; gap: 12px; margin: 5px 0; }
-.music-transport button { width: 30px; height: 30px; font-size: 16px; color: var(--ink); }
-.music-transport #music-play { border-radius: 50%; background: #e7a2be; color: #311d2a; font-size: 13px; }
-.record-panel input[type=range] { display: block; width: 100%; height: 4px; accent-color: var(--pink); margin: 6px 0; }
-.music-times { font-size: 10px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.music-bottom { margin-top: 6px; }
-.music-bottom label { display: flex; gap: 5px; align-items: center; white-space: nowrap; }
-.music-bottom #music-volume { width: 42px; }
-.music-queue { margin-top: 9px; border-top: 1px solid #9c78745c; }
-.music-queue summary { display: flex; align-items: center; gap: 6px; padding: 8px 0 0; cursor: pointer; font-size: 12px; }
-.music-queue summary::-webkit-details-marker { display: none; }
-.music-queue summary span { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--muted); }
-.music-queue summary::after { content: ""; width: 5px; height: 5px; border: solid #e6b9c9; border-width: 0 1px 1px 0; rotate: 45deg; margin: -3px 3px 0 2px; }
-.music-queue[open] summary::after { rotate: 225deg; margin-top: 2px; }
-#music-track { max-block-size: 260px; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #815664 #21181f; }
-.track-side { margin: 10px 0 0; padding: 8px; background: linear-gradient(100deg,#48313b35,transparent),#21181f; border: 1px solid #99726d30; box-shadow: 0 2px 0 #171017,inset 0 1px #bb97871a; }
-.album-jacket { display: flex; align-items: center; gap: 9px; padding-bottom: 7px; border-bottom: 1px solid #99726d25; }
-.album-jacket img { width: 48px; height: 48px; object-fit: cover; border: 1px solid #e5cdb340; box-shadow: 2px 2px #a48a7330; }
-.track-side h4 { padding: 0; margin: 0; color: #e6cebf; font-size: 10px; font-weight: 400; overflow-wrap: anywhere; }
-.track-side-a, .turntable[data-side=A] { --side-color: var(--pink); }
-.track-side-b, .turntable[data-side=B] { --side-color: var(--yellow); }
-.track-side-c, .turntable[data-side=C] { --side-color: var(--blue); }
-.track-side-d, .turntable[data-side=D] { --side-color: #e69288; }
-.track-side ul { margin: 0; padding: 0; list-style: none; }
-.track-side button { width: 100%; display: grid; grid-template-columns: 24px minmax(0,1fr); gap: 4px; min-height: 31px; padding: 6px 2px; align-items: baseline; text-align: left; font-size: 11px; line-height: 1.4; overflow-wrap: anywhere; }
-.track-side button span { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 10px; }
-.track-side button[aria-current=true] { background: #4b303f; color: #ffdfec; }
-.track-side button:hover { background: #513543; }
-.music-message { margin: 4px 0 0; }
-.music-message:empty { display: none; }
-.footer { padding: 12px 10px 26px; margin-top: 15px; background: #221920dd; color: var(--muted); font-size: 11px; }
-.footer details { margin-bottom: 7px; }
-.footer summary { cursor: pointer; }
-.utility { display: flex; flex-wrap: wrap; gap: 7px 13px; }
-.utility button, .filelabel { padding: 0; cursor: pointer; }
-.jump-end { position: fixed; z-index: 3; right: 17px; bottom: 16px; width: 35px; height: 35px; border: 1px solid #aa7d8e; border-radius: 50%; background: #36262f; color: #f0bfd1; display: grid; place-items: center; box-shadow: 0 3px 9px #140a14aa; }
-.jump-end svg { width: 16px; height: 16px; }
-dialog { width: min(480px,92vw); border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--ink); }
-dialog::backdrop { background: #251b27a8; }
-dialog h3, dialog p { margin: 0 0 9px; }
-dialog label { display: block; margin-top: 6px; }
-dialog select, dialog textarea { width: 100%; border: 1px solid var(--line); background: #20171e; padding: 6px; }
-dialog textarea { min-height: 74px; resize: vertical; }
-.form-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.dialog-actions { display: flex; gap: 6px; margin-top: 9px; }
-.dialog-actions button { border: 1px solid var(--line); border-radius: 4px; background: #48303d; padding: 5px 7px; }
-@media (min-width: 1160px) { .grid { grid-template-columns: repeat(4, minmax(0,1fr)); } }
-@media (min-width: 1440px) { .grid { grid-template-columns: repeat(5, minmax(0,1fr)); } }
-@media (max-width: 950px) {
-  .top, .shell, .controls { width: calc(100% - 32px); }
-  .grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
-}
-@media (max-width: 670px) {
-  .hero { --rest: 40vw; }
-  .top, .shell, .controls { width: calc(100% - 22px); }
-  .controls { padding: 0 8px; gap: 8px; }
-  .tabs { gap: 9px; font-size: 11px; }
-  .searchbox { width: 46%; }
-  .catalog-layout { grid-template-columns: minmax(0,1fr); gap: 12px; }
-  .catalog-main { padding: 12px 9px; }
-  .catalog-aside { grid-template-columns: 1fr 1fr; gap: 8px; align-items: start; }
-  .record-panel, .calendar-panel { min-width: 0; }
-  .music-sleeve { gap: 6px; }
-  .music-sleeve img { width: 42px; height: 42px; flex-basis: 42px; }
-  .music-sleeve strong { font-size: 10px; }
-  .music-sleeve small { font-size: 9px; }
-  .calendar-selected { padding: 0 7px; }
-  .calendar-selected .ticket-stamp { display: block; }
-  .ticket-stamp small { display: block; font-size: 9px; }
-  .ticket-stamp > span { font-size: 9px; padding: 0 2px; }
-  .ticket-notch { display: none; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .hero, .tonearm, .arm-shadow, .stylus-tip { transition: none; }
-  .vinyl { animation: none; }
-  .vinyl, .audio-meter i { transition: none; }
-}
-</style>
+  <title>放映目录 · 每日视频</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%238ad3f3' d='M0 8 13 5l3 13-13 3z'/%3E%3Cpath fill='%23ffdb62' d='M16 14 29 11l3 13-13 3z'/%3E%3C/svg%3E">
+  <link rel="preload" as="image" href="assets/bocchi-band-photo.webp" fetchpriority="high">
+  <link rel="stylesheet" href="discovery-data/77362263557add0f1f47.css">
 </head>
 <body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-find" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 5 5"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-ar" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M5 4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17l-7-4.5L5 21Z"/></symbol>
+    <symbol id="i-note" viewBox="0 0 24 24"><path d="M6 3h13v14l-4 4H5V3zm8 18v-5h5M9 8h6m-6 4h4M3 7h3m-3 5h3m-3 5h3"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M6 4v16l13-8Z" fill="currentColor"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M7 5v14M17 5v14" stroke-width="4"/></symbol>
+    <symbol id="i-skip" viewBox="0 0 24 24"><path d="M5 6v12l10-6Z" fill="currentColor"/><path d="M18 6v12" stroke-width="2.4"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2"/></symbol>
+    <symbol id="i-sort" viewBox="0 0 24 24"><path d="M4 6h10M4 11h7m-7 5h4m10-11v14m-4-4 4 4 4-4"/></symbol>
+    <symbol id="i-sound" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3ZM16 8q4 4 0 8m3-11q7 7 0 14"/></symbol>
+    <symbol id="i-mute" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Zm13 0 6 6m0-6-6 6"/></symbol>
+    <symbol id="i-external" viewBox="0 0 24 24"><path d="M5 19 19 5M7 5h12v12"/></symbol>
+    <symbol id="i-film" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="m10 9 5 3-5 3Z" fill="currentColor"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 2 3 7 7 .5-5.5 4.8L18 22l-6-4.2L6 22l1.5-7.7L2 9.5 9 9Z"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M4 6h11M4 12h9M4 18h6M20 5v12M20 5l2 1"/><ellipse cx="17.5" cy="17" rx="2.5" ry="2"/></symbol>
+    <symbol id="i-expand" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></symbol>
+  </svg>
   <header class="hero" id="interactive-hero">
     <img class="hero-art" src="assets/bocchi-band-photo.webp" alt="结束乐队四人在排练室合影" width="1920" height="1080" fetchpriority="high" decoding="async">
-    <div class="top">
-      <span class="clip-mark" aria-hidden="true"><i></i><i></i></span>
-      <time id="updated"></time>
-    </div>
   </header>
-  <div class="control-band">
-      <div class="controls">
-        <nav class="tabs" aria-label="视频分区">
-          <button data-tab="daily" class="on">作品目录</button>
-          <button data-tab="archive" id="archive-tab">全部探索</button>
-          <button data-tab="saved" id="saved-tab"><span class="saved-clip" aria-hidden="true"></span>我的认可</button>
-        </nav>
-        <div class="searchbox">
-          <span aria-hidden="true">⌕</span>
-          <input id="search" aria-label="搜索入选作品" placeholder="标题 / UP / BV号" maxlength="120" autocomplete="off">
-        </div>
+  <div class="control-band" id="bar">
+    <div class="controls">
+      <span class="clip-mark" aria-hidden="true"><i></i><i></i></span>
+      <nav class="tabs" aria-label="视频分区">
+        <button data-tab="daily" class="on">作品目录<small id="catalog-count"></small></button>
+        <button data-tab="archive" id="archive-tab" hidden>全部探索</button>
+        <button data-tab="later" id="later-tab">稍后看<small id="later-count"></small></button>
+        <button data-tab="saved" id="saved-tab"><span class="saved-clip" aria-hidden="true"></span>我的认可</button>
+      </nav>
+      <div class="mini" id="mini" hidden>
+        <button id="mini-open" title="回到唱片机"><img width="28" height="28" alt="" id="mini-art"><span id="mini-title"></span></button>
+        <button id="mini-play" aria-label="暂停"><svg aria-hidden="true" class="icon"><use href="#i-pause"/></svg></button>
+        <button id="mini-next" aria-label="下一首"><svg aria-hidden="true" class="icon"><use href="#i-skip"/></svg></button>
       </div>
+      <div class="searchbox" role="search">
+        <svg aria-hidden="true" class="icon"><use href="#i-find"/></svg>
+        <input id="search" aria-label="搜索入选作品" placeholder="搜索标题、UP 主或 BV 号" maxlength="120" autocomplete="off" aria-keyshortcuts="/">
+        <kbd id="search-key">/</kbd>
+        <button id="clear-search" hidden aria-label="清空搜索"><svg aria-hidden="true" class="icon"><use href="#i-close"/></svg></button>
+      </div>
+    </div>
   </div>
   <div class="shell">
     <main id="discover">
       <div class="catalog-layout">
-        <section class="catalog-main">
+        <section class="catalog-main" aria-labelledby="section-title">
           <div class="section-heading">
-            <div><h2 id="section-title">作品目录</h2><p id="section-sub"></p></div>
-            <span class="page-label" id="count"></span>
+            <div class="scope">
+              <h2 id="section-title"></h2>
+              <button id="section-sub" hidden></button>
+              <span id="count" aria-live="polite"></span>
+              <button id="reset-scope" hidden>清除筛选 <svg aria-hidden="true" class="icon"><use href="#i-close"/></svg></button>
+            </div>
+            <div class="filters" id="filters">
+              <label><svg aria-hidden="true" class="icon"><use href="#i-clock"/></svg><select id="length" aria-label="按时长筛选"><option value="">全部时长</option><option value="short">不足 5 分钟</option><option value="mid">5 到 10 分钟</option><option value="long">10 分钟以上</option></select></label>
+              <label><svg aria-hidden="true" class="icon"><use href="#i-sort"/></svg><select id="order" aria-label="排列顺序"><option value="">最近上架</option><option value="pubdate">最新投稿</option><option value="shortest">时长从短到长</option><option value="longest">时长从长到短</option></select></label>
+            </div>
           </div>
-          <div class="notice" id="message" role="status" aria-live="polite"></div>
+          <div class="notice" id="message" role="status"></div>
           <div class="grid" id="grid"></div>
-          <nav class="pager" aria-label="目录翻页">
-            <button id="prev" aria-label="上一页" title="上一页" disabled>‹</button>
-            <span id="page-label" aria-live="polite">1 / 1</span>
-            <button id="next" aria-label="下一页" title="下一页">›</button>
+          <nav class="pager" id="pager" aria-label="目录翻页">
+            <button id="prev" aria-label="上一页" title="上一页" disabled><svg aria-hidden="true" class="icon flip"><use href="#i-ar"/></svg></button>
+            <span id="page-label" aria-live="polite"></span>
+            <button id="next" aria-label="下一页" title="下一页"><svg aria-hidden="true" class="icon"><use href="#i-ar"/></svg></button>
           </nav>
         </section>
-        <aside class="catalog-aside">
-          <section class="calendar-panel">
+        <aside class="catalog-aside" id="rail">
+          <section class="calendar-panel" id="ticket">
             <div class="calendar-heading">
-              <h3>放映日历</h3>
+              <h3><svg aria-hidden="true" class="icon"><use href="#i-star"/></svg> 放映日历</h3>
             </div>
             <div class="calendar-month">
-              <button id="calendar-prev" aria-label="上个月">‹</button>
+              <button id="calendar-prev" aria-label="上个月"><svg aria-hidden="true" class="icon flip"><use href="#i-ar"/></svg></button>
               <strong id="calendar-month"></strong>
-              <button id="calendar-next" aria-label="下个月">›</button>
+              <button id="calendar-next" aria-label="下个月"><svg aria-hidden="true" class="icon"><use href="#i-ar"/></svg></button>
             </div>
             <div class="calendar-week"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>
             <div class="calendar-days" id="calendar-days"></div>
             <p class="calendar-occasion" id="calendar-occasion" hidden></p>
-            <div class="calendar-selected">
+            <div class="calendar-selected" id="stub">
               <span class="ticket-stamp"><span id="calendar-selected-date"></span><small id="calendar-selected-count"></small></span>
               <span class="ticket-notch" aria-hidden="true"></span>
-              <button id="calendar-today" title="回到最近上架日">最近</button>
+              <button id="calendar-today" title="回到最近上架日">最近<svg aria-hidden="true" class="icon"><use href="#i-ar"/></svg></button>
             </div>
           </section>
-          <section class="record-panel">
-            <div class="record-heading"><h3>結束バンド</h3><span class="audio-meter" id="audio-meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></div>
+          <section class="record-panel" id="player">
+            <div class="record-heading"><h3>結束バンド</h3><span class="audio-meter" id="audio-meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+              <button id="room-toggle" aria-label="听歌模式" aria-haspopup="dialog" title="听歌模式"><svg aria-hidden="true" class="icon"><use href="#i-expand"/></svg></button>
+            </div>
             <div class="turntable" id="turntable" aria-hidden="true">
               <div class="turntable-plate"><div class="vinyl"><div class="record-label"><img id="record-art" alt="" hidden></div></div></div>
               <svg class="deck-hardware" viewBox="0 0 216 192">
@@ -377,21 +126,20 @@ dialog textarea { min-height: 74px; resize: vertical; }
               <div><strong id="music-title"></strong><small id="music-album"></small></div>
             </div>
             <div class="music-transport">
-              <button id="music-prev" aria-label="上一首">‹</button>
-              <button id="music-play" aria-label="播放">▶</button>
-              <button id="music-next" aria-label="下一首">›</button>
+              <button id="music-prev" aria-label="上一首"><svg aria-hidden="true" class="icon flip"><use href="#i-skip"/></svg></button>
+              <button id="music-play" aria-label="播放"><svg aria-hidden="true" class="icon"><use href="#i-play"/></svg></button>
+              <button id="music-next" aria-label="下一首"><svg aria-hidden="true" class="icon"><use href="#i-skip"/></svg></button>
             </div>
             <input id="music-seek" type="range" min="0" max="1000" value="0" aria-label="播放进度">
             <div class="music-times"><span id="music-elapsed">0:00</span><span id="music-duration">—</span></div>
             <div class="music-bottom">
-              <label>音量<input id="music-volume" type="range" min="0" max="1" step="0.01" value="0.25" aria-label="音量"></label>
+              <button id="mute" aria-label="静音"><svg aria-hidden="true" class="icon"><use href="#i-sound"/></svg></button><input id="music-volume" type="range" min="0" max="1" step="0.01" value="0.25" aria-label="音量"><span id="volume-value">25%</span>
             </div>
             <p class="music-message" id="music-message" role="status"></p>
             <details class="music-queue" id="music-queue">
-              <summary>唱片架 <span id="music-count"></span></summary>
+              <summary><svg aria-hidden="true" class="icon"><use href="#i-list"/></svg>唱片架 <span id="music-count"></span></summary>
               <div id="music-track"></div>
             </details>
-            <audio id="music-audio" preload="none"></audio>
           </section>
         </aside>
       </div>
@@ -400,12 +148,13 @@ dialog textarea { min-height: 74px; resize: vertical; }
       <details>
         <summary>关于收录与更新</summary>
         <p id="collection-note"></p>
-        <p>作品经复核后上架，日历记录上架日。每天北京时间 12:00 更新采集数据，依赖本机开机联网。标注保存在当前浏览器。</p>
-        <p>页头为同人插画，唱片封面来自发行方曲库。</p>
+        <p>日历按上架日期归档，投稿日期和复核方式见笔记。每天北京时间 12:00 更新采集数据，依赖本机开机联网。</p>
+        <p>稍后看和个人标注仅存于此浏览器。导出标注只备份评分与笔记。</p>
       </details>
+      <time id="updated"></time>
       <div class="utility">
         <button id="export">导出标注</button>
-        <label class="filelabel">导入标注<input id="import" type="file" accept=".json" hidden></label>
+        <button id="import-open">导入标注</button><input id="import" type="file" accept=".json" hidden>
         <button id="undo">撤销上次</button>
         <a href="web/ecosystem-report.html">原调查报告</a>
         <a href="web/ecosystem-audit.html">标题筛选复核</a>
@@ -415,9 +164,37 @@ dialog textarea { min-height: 74px; resize: vertical; }
   <button class="jump-end" id="jump-end" aria-label="跳到页尾" title="跳到页尾">
     <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M10 3v10m-4-4 4 4 4-4M5 16h10"/></svg>
   </button>
-<dialog id="review-dialog"><form id="review-form"><h3 id="review-title">记录你的判断</h3><p class="review-note" id="review-note"></p><div class="form-columns"><div><label for="craft">制作的独到之处</label><select id="craft" required><option value="">暂不评分</option value="0">0 · 缺乏打磨</option><option value="1">1 · 合格</option><option value="2">2 · 明显独到</option><option value="3">3 · 出色且难替代</option></select></div><div><label for="resonance">表达带来的共鸣</label><select id="resonance" required><option value="">暂不评分</option><option value="0">0 · 无感</option><option value="1">1 · 有趣但浅</option><option value="2">2 · 留下清楚回响</option><option value="3">3 · 强烈且持久</option></select></div></div><label for="reason">主要认可理由</label><select id="reason" required><option value="">请选择</option><option value="craft_expression">制作 / 表达本身</option><option value="sentiment_only">主要是感动 / 同情</option><option value="effort_only">主要是辛苦 / 肝</option><option value="utility_only">主要是有用 / 想收藏</option><option value="other">其他 / 不认可</option></select><label for="evidence">具体片段与理由</label><textarea id="evidence" required maxlength="2000" placeholder="哪一段、哪种处理，让你留下了这个判断？"></textarea><label class="checked"><input type="checkbox" id="watched" required>我已经观看，足以作出判断</label><div class="dialog-actions"><button type="submit">保存判断</button><button type="button" id="clear-review">移除判断</button><button type="button" id="close-review">返回浏览</button></div></form></dialog>
+  <audio id="music-audio" preload="none"></audio>
+  <dialog id="listening-room" aria-label="听歌模式"></dialog>
+  <div id="toast" role="status" hidden></div>
+  <dialog id="review-dialog" aria-labelledby="review-title">
+    <button type="button" id="close-review" aria-label="关闭笔记" autofocus><svg aria-hidden="true" class="icon"><use href="#i-close"/></svg></button>
+    <div class="note-top">
+      <img id="note-cover" width="154" height="96" alt="">
+      <div><h3 id="review-title"></h3><div id="note-owner"></div></div>
+    </div>
+    <div class="note-text" id="note-text">
+      <div><strong>收录笔记</strong><small id="note-basis"></small></div>
+      <p class="review-note" id="review-note"></p>
+    </div>
+    <div class="note-actions">
+      <button type="button" id="edit-review" aria-expanded="false" aria-controls="review-form"></button>
+      <a id="note-watch" target="_blank" rel="noopener noreferrer">去 B 站观看 <svg aria-hidden="true" class="icon"><use href="#i-external"/></svg></a>
+    </div>
+    <form id="review-form" hidden>
+      <p>制作和共鸣均达 2 分，且认可作品本身的表达，就会加入「我的认可」。</p>
+      <div class="form-columns">
+        <div><label for="craft">制作的独到之处</label><select id="craft" required><option value="">请选择</option value="0">0 · 缺乏打磨</option><option value="1">1 · 合格</option><option value="2">2 · 明显独到</option><option value="3">3 · 出色且难替代</option></select></div>
+        <div><label for="resonance">表达带来的共鸣</label><select id="resonance" required><option value="">请选择</option><option value="0">0 · 无感</option><option value="1">1 · 有趣但浅</option><option value="2">2 · 留下清楚回响</option><option value="3">3 · 强烈且持久</option></select></div>
+      </div>
+      <label for="reason">主要认可理由</label><select id="reason" required><option value="">请选择</option><option value="craft_expression">制作 / 表达本身</option><option value="sentiment_only">主要是感动 / 同情</option><option value="effort_only">主要是辛苦 / 肝</option><option value="utility_only">主要是有用 / 想收藏</option><option value="other">其他 / 不认可</option></select>
+      <label for="evidence">具体片段与理由</label><textarea id="evidence" required maxlength="2000" placeholder="哪一段、哪种处理，让你留下了这个判断？"></textarea>
+      <label class="checked"><input type="checkbox" id="watched" required>我已看过这部作品</label>
+      <div class="dialog-actions"><button type="submit">保存判断</button><button type="button" id="clear-review">移除判断</button></div>
+    </form>
+  </dialog>
 
-  <script id="payload" type="application/json">{"version":"bocchi-v9","curated":true,"fields":["bvid","title","owner","pic","dur","pubdate","view","coin_percentile","first_seen","motive_cues","reference_n","screen_flags","admitted_on","review_note","review_basis"],"pageSize":24,"chunkSize":96,"catalog_id":"5a16cb563fadb0654c478e0e62a3e0622c137879108083c7e612d509f3ee9149","experiment_id":null,"generated_at":"2026-12-12 12:01:35 +08:00","latest_day":"20261211","total":38,"streams":{"daily":{"count":38,"chunks":["discovery-data/9a9b8aa6cf45d730bf45.js"]},"archive":{"count":38,"chunks":["discovery-data/9a9b8aa6cf45d730bf45.js"]},"day:20261211":{"count":2,"chunks":["discovery-data/90b2c04ee33aad63f450.js"]},"day:20261210":{"count":2,"chunks":["discovery-data/b7729cb8874ead051ff1.js"]},"day:20261209":{"count":3,"chunks":["discovery-data/64d91c821abec95fa607.js"]},"day:20261208":{"count":2,"chunks":["discovery-data/f1d53a90e274f75c75d6.js"]},"day:20261207":{"count":5,"chunks":["discovery-data/a1ffeb9fb61830baca7f.js"]},"day:20261106":{"count":4,"chunks":["discovery-data/af07def27bfccf2ea659.js"]},"day:20261105":{"count":1,"chunks":["discovery-data/93ac2686c5abb3e43f57.js"]},"day:20261104":{"count":14,"chunks":["discovery-data/8b8a0b130292a03abae8.js"]},"day:20261103":{"count":5,"chunks":["discovery-data/21b2156c3e732cff8200.js"]}},"initial":[["BV1Z2tzzaE2Z","车会飞什么的无所谓啦 大学动画《海出租》正片","PDPandaQ","assets/selected-covers/BV1Z2tzzaE2Z.webp",619,1754565350,155056,0.9845722300140253,"20261211",[],713,[],"20261211","0:09 先把海框进一台老电视，0:45 切到车站外熙攘的街景。3:54 和 4:44 从挡风玻璃两侧看拥挤的车厢与乘客，9:32 则让视线停在开阔的夜海。车窗把一段杂乱热闹的旅程和片尾的宁静连在一起。","Codex 抽查正片画面"],["BV1Ae411z7Hf","新作---动画短片《马鹿舞》","胡睿_Ray","assets/selected-covers/BV1Ae411z7Hf.webp",307,1703502497,605889,0.8542780748663101,"20261211",[],748,[],"20261211","0:49 以黑白山林和村落铺开空间，1:34 从林间的亮处露出鹿的剪影，1:56 又让暖金色的身形从灰阶中显出。3:42 花朵上只留下红色花心，少量颜色把山林、人物和舞动的段落串到了一起。","Codex 抽查正片画面"],["BV1dEbKzvEbP","一个人肝半年画动画/“变异特警深夜逃跑”/《Right One》【第七届寻光小宇宙奖】","ChaChi叉","assets/selected-covers/BV1dEbKzvEbP.webp",264,1754837025,146098,0.9873772791023843,"20261210",[],713,[],"20261210","0:25 用拼贴报纸交代生化改造人的背景，1:20 切进带透视的蓝色窄巷，到 2:49 又用大面积红色和夸张的轮廓表现异变。画面换了媒介和颜色，仍沿着同一场逃跑往前。","Codex 抽查正片画面"],["BV1i4411L7zT","【自制动画】《键盘上的“英雄”》个人独立动画毕设短片","一只张小布","assets/selected-covers/BV1i4411L7zT.webp",299,1558690047,547817,0.9679144385026738,"20261210",[],748,[],"20261210","1:13 模仿新闻界面，1:58 让戴键帽的披风角色在标题之间移动。2:42 切到街上独自看手机的女孩，3:58 又让披风角色倒在围观的人群里。新闻界面与现实场景的交替，让讽刺落到人物身上。","Codex 抽查正片画面"],["BV1U741147K8","【定格动画】万 物 皆 是 D J","麻子蹲","assets/selected-covers/BV1U741147K8.webp",173,1581330617,685064,0.9933155080213903,"20261209",[],748,[],"20261209","0:40 的空瓶到 0:54 的玻璃杯都在同一张桌子上出场。1:37 把黑色小条排成高低起伏的形状，2:08 又换成球鞋和彩色小物。固定机位让每次替换都像换了一件乐器，定格的趣味来自物件在同一空间里的反复变奏。","Codex 抽查正片画面"],["BV1ty4y1i7SS","不断不断前进的我们【Mo定格动画】","Moouyo默铀","assets/selected-covers/BV1ty4y1i7SS.webp",277,1609238007,102503,0.9970972423802612,"20261205",[],689,[],"20261209","0:25 由细小颗粒拼成人形，1:45 换成方块，2:28 又换成由零件组成的身影。背景和行走方向保持一致，材质变化推动叙事；3:19 的烟团打断行走，3:44 又出现继续前行的轮廓。","Codex 抽查正片画面"],["BV1XdhJ6sE56","【洛天依】“他们幸福，与我何柑…”|《丑橘》【闪耀的producer2.0参赛作】","夜踊_Yoodori","assets/selected-covers/BV1XdhJ6sE56.webp",284,1790069427,144702,0.9817671809256662,"20261209",[],713,[],"20261209","0:06 从双手捧着橘子开始，1:43 把坐着的人画进橘子的轮廓，2:29 转成撑伞走在雨中。橘色、浅蓝和大片留白贯穿这些场景，让橘子从一件道具变成人物处境的图像。","Codex 抽查正片画面"],["BV1cJ411p7hq","16动画 北京电影学院联合作业《6：30》","麻子蹲","assets/selected-covers/BV1cJ411p7hq.webp",285,1578742249,353994,0.9986684420772304,"20261208",[],751,[],"20261208","0:10 的煎蛋特写引出日常，0:50 到 1:36 用黏土人物和红墙街景交代空间，3:05 到 3:52 再用俯拍和食物特写收回到早餐摊。人物、实物质感和镜头尺度的切换，让这条街有了具体的生活气。","Codex 抽查正片画面"],["BV16ixE6DEu6","【本家投稿】ミステリー(谜团) / MIMI feat. 重音テトSV【Official Video】","MIMI_music","assets/selected-covers/BV16ixE6DEu6.webp",174,1793183892,68799,1.0,"20261029",[],599,[],"20261208","0:19 把人物、桌子和伙伴压成一组小剪影，0:32 拆成笔记本和笔，1:28 翻成画满线索的本子。反复出现的道具、竖排文字和留白，把一首歌组织成一则轻巧的侦探小故事。","Codex 抽查正片画面"],["BV1rf421q7Ea","【APH/味音痴】【历史向同人动画短片】海市蜃楼","仓鼠球菌受染者","assets/selected-covers/BV1rf421q7Ea.webp",275,1723192200,1262396,0.9820846905537459,"20260903",[],614,[],"20261207","约 1:00 用青蓝色的海面建立视觉母题，约 2:39 切入暗色持枪对峙，3:40 与 4:08 又以图形化浪头和漂浮人物收束。海面贯穿全片，把不同时段的同人叙事连起来。","Codex 抽查正片画面"],["BV1Xt4y1X7h7","《落凡尘》动画短片-广美2020届【数字娱乐与衍生工作室】毕设作品","广州美术学院动画专业","assets/selected-covers/BV1Xt4y1X7h7.webp",960,1592578815,1414070,0.9315960912052117,"20261207",[],614,[],"20261207","广美毕设正片在第一分 P，约 6:45。2:50 的细丝、4:05–4:40 的冷暖光与绷紧的丝线，把织布的意象放进动作段落；5:30 后转入留白，落在两个人的关系上。","Codex 抽查正片画面"],["BV1ZN411S77S","【oc❈动画】荒҉̖҇̃͢地之子҈̩̳̲̣̗̣̫̟̩̠̤̟̏̌͋́͒̎̏̾́͐̈̉̆͌与ḁ̸͉̘̪̗̰͍̌̎̂̄͂͂̓i与青铜斧|第五届寻光小宇宙奖","抑制意识","assets/selected-covers/BV1ZN411S77S.webp",272,1687267688,1428520,0.9576547231270358,"20261207",[],614,[],"20261207","0:46 用青色天体对照红黑地景，1:23–2:13 把同一套色彩延伸到对峙、近景和远景。强烈的剪影、前景遮挡和少量冷色共同建立了荒地的空间。","Codex 抽查正片画面"],["BV1nT4y1e7hf","【毕业设计】个人制作C4D国风短片《烟雨行舟》","-A梦-","assets/selected-covers/BV1nT4y1e7hf.webp",161,1650005382,1612293,0.9690553745928339,"20261207",[],614,[],"20261207","0:27 借圆窗框住远舟，0:36 从桥洞望入水巷，2:06 又隔垂柳望向桥。窗、桥和水面反复成为观看的边界，把寻找落空拍成一段有空间感的江南行舟。","Codex 抽查正片画面"],["BV1rjJq6REW9","【官方投稿】シスターに懺悔を / 重音テトsv","廃原メモリ","assets/selected-covers/BV1rjJq6REW9.webp",186,1792234800,136232,1.0,"20261018",[],713,[],"20261207","次第ラスク负责画面。0:05 的黑底对话框、1:21 的选择菜单和 1:35 的像素场景，把告解做成一场可选择的游戏；2:28 菜单再次出现，构成呼应。","Codex 抽查正片画面"],["BV1qcs5zLEh8","【2025耀诞/同人动画短片】 ”欢 迎 回 家。”","仓鼠球菌受染者","assets/selected-covers/BV1qcs5zLEh8.webp",183,1761296400,917962,0.9942528735632183,"20260903",[],696,[],"20261106","黑塔利亚同人动画短片，作者自述逐年制作，10.4% 投币率","维护代理筛选（未观看画面）"],["BV1Q4411V71M","2019届华南农业大学动画毕业设计《正义使者》","小森子魔力酱","assets/selected-covers/BV1Q4411V71M.webp",307,1560600005,3701888,0.964769647696477,"20260902",[],369,[],"20261106","华南农业大学动画毕设，反讽题材原创短片，7.5%","维护代理筛选（未观看画面）"],["BV1Wt411o7Fp","【守望先锋-双龙】超燃沙画重新诠释荣誉之于生死","丿巨大化","assets/selected-covers/BV1Wt411o7Fp.webp",463,1540008842,248140,1.0,"20261106",[],784,[],"20261106","沙画《双龙》翻画，单人 300+ 小时逐帧完成，463 秒，38.5% 投币率","维护代理筛选（未观看画面）"],["BV1hX4y1g7pp","【毕业设计】【动画短片】《冲破黑暗 Out of Darkness》","Ragnar天曦","assets/selected-covers/BV1hX4y1g7pp.webp",490,1617804193,7190830,0.9963636363636363,"20261106",[],275,[],"20261106","毕业设计短片《Out of Darkness》，Maya 制作 + UE4 渲染，490 秒","维护代理筛选（未观看画面）"],["BV1r2sR6dEBw","【本家】ラズベリー - 重音テト【カササギ】","カササギ_柿崎ユウタ","assets/selected-covers/BV1r2sR6dEBw.webp",162,1793793600,391564,0.9853528628495339,"20261105",[],751,[],"20261105","カササギ本家投稿的 Vocaloid 原创曲，词曲/映像同源，投币率 8.2%","维护代理筛选（未观看画面）"],["BV15n5164ErZ","【同人短片】假面骑士空我 - 鏖戦","变成哔头","assets/selected-covers/BV15n5164ErZ.webp",598,1778670971,728763,0.9946524064171123,"20260903",[],748,[],"20261104","《假面骑士空我》的同人翻拍，用一部独立短片重演特摄动作场面。","历史人工复核"],["BV1uKQwBUEcG","所以我在Minecraft里拍了一部高质感动画MV开头... | あたらよ - 僕は","霓虹波NeXzlyn","assets/selected-covers/BV1uKQwBUEcG.webp",169,1775824160,367355,0.9920106524633822,"20260902",["感动"],751,[],"20261104","用 Minecraft 制作《僕は》的动画 MV 开场，旧评明确认可画面制作。","历史人工复核"],["BV1GnKc6gEJM","[Verity手书] PityParty animation","","assets/selected-covers/BV1GnKc6gEJM.webp",201,1784339398,255157,0.9795918367346939,"20260902",[],784,[],"20261104","用《Pity Party》做 Verity 同人手书，以绘制和动画重新诠释角色。","历史人工复核"],["BV1mP396bEhy","“谨以此片，献给每一位依旧热爱原神的玩家”","Ambersinging","assets/selected-covers/BV1mP396bEhy.webp",226,1785673048,709817,0.9679144385026738,"20260903",[],748,[],"20261104","给原神玩家的同人短片，旧评认可的是原创制作。","历史人工复核"],["BV1XWAuzBEwH","【诗岸原创我也不知道算不算摇滚】自由落体","FREEEEEFALL_","assets/selected-covers/BV1XWAuzBEwH.webp",341,1774143909,330533,0.9440745672436751,"20260903",[],751,[],"20261104","用坠落和失重写挣扎，收有诗岸演唱和人声两个版本。","历史人工复核"]],"worker":"discovery-data/22de33f20bdd5bc04fb4.worker.js","calendar":{"20261211":2,"20261210":2,"20261209":3,"20261208":2,"20261207":5,"20261106":4,"20261105":1,"20261104":14,"20261103":5},"music":[{"title":"青春コンプレックス","album":"青春コンプレックス","side":"A","number":"01","src":"assets/music/tracks/a01.mp3","art":"assets/music/cover-a01.jpg"},{"title":"ひとりぼっち東京","album":"青春コンプレックス","side":"A","number":"02","src":"assets/music/tracks/a02.mp3","art":"assets/music/cover-a01.jpg"},{"title":"Distortion!!","album":"Distortion!!","side":"A","number":"03","src":"assets/music/tracks/a03.mp3","art":"assets/music/cover-a03.jpg"},{"title":"ギターと孤独と蒼い惑星","album":"ギターと孤独と蒼い惑星","side":"B","number":"01","src":"assets/music/tracks/b01.mp3","art":"assets/music/cover-b01.jpg"},{"title":"あのバンド","album":"あのバンド","side":"B","number":"03","src":"assets/music/tracks/b03.mp3","art":"assets/music/cover-b03.jpg"},{"title":"カラカラ","album":"カラカラ","side":"C","number":"01","src":"assets/music/tracks/c01.mp3","art":"assets/music/cover-c01.jpg"},{"title":"なにが悪い","album":"なにが悪い","side":"C","number":"03","src":"assets/music/tracks/c03.mp3","art":"assets/music/cover-c03.jpg"},{"title":"忘れてやらない","album":"結束バンド","side":"D","number":"01","src":"assets/music/tracks/d01.mp3","art":"assets/music/cover-d01.jpg"},{"title":"星座になれたら","album":"結束バンド","side":"D","number":"02","src":"assets/music/tracks/d02.mp3","art":"assets/music/cover-d01.jpg"},{"title":"転がる岩、君に朝が降る","album":"結束バンド","side":"D","number":"04","src":"assets/music/tracks/d04.mp3","art":"assets/music/cover-d01.jpg"}],"collection":{"finished_at":"20261212_120129","popular_videos":200,"new_videos":706,"related_nodes":538,"related_requests_succeeded":20,"related_arms":{"anchor":{"requests":4,"succeeded":4,"returned":160,"new":53,"reviewable_new":39},"frontier":{"requests":7,"succeeded":7,"returned":280,"new":236,"reviewable_new":82},"explore":{"requests":9,"succeeded":9,"returned":360,"new":249,"reviewable_new":102}},"popular_pages_failed":0,"ranking_videos":756,"ranking_partitions_ok":8,"ranking_partitions_failed":0,"homefeed_videos":24,"homefeed_pages_failed":0,"search_videos":11,"search_candidates":11,"search_failed":0}}</script>
+  <script id="payload" type="application/json">{"version":"bocchi-v10","curated":true,"fields":["bvid","title","owner","pic","dur","pubdate","view","coin_percentile","first_seen","motive_cues","reference_n","screen_flags","admitted_on","review_note","review_basis"],"pageSize":24,"chunkSize":96,"catalog_id":"480cd12c2bd610f270671446ed3512d3b97260b16e0356799b075ec55ed6c7ce","experiment_id":null,"generated_at":"2026-12-12 12:47:34 +08:00","latest_day":"20261211","total":38,"streams":{"daily":{"count":38,"chunks":["discovery-data/9a9b8aa6cf45d730bf45.js"]},"archive":{"count":38,"chunks":["discovery-data/9a9b8aa6cf45d730bf45.js"]},"day:20261211":{"count":2,"chunks":["discovery-data/90b2c04ee33aad63f450.js"]},"day:20261210":{"count":2,"chunks":["discovery-data/b7729cb8874ead051ff1.js"]},"day:20261209":{"count":3,"chunks":["discovery-data/64d91c821abec95fa607.js"]},"day:20261208":{"count":2,"chunks":["discovery-data/f1d53a90e274f75c75d6.js"]},"day:20261207":{"count":5,"chunks":["discovery-data/a1ffeb9fb61830baca7f.js"]},"day:20261106":{"count":4,"chunks":["discovery-data/af07def27bfccf2ea659.js"]},"day:20261105":{"count":1,"chunks":["discovery-data/93ac2686c5abb3e43f57.js"]},"day:20261104":{"count":14,"chunks":["discovery-data/8b8a0b130292a03abae8.js"]},"day:20261103":{"count":5,"chunks":["discovery-data/21b2156c3e732cff8200.js"]}},"initial":[["BV1Z2tzzaE2Z","车会飞什么的无所谓啦 大学动画《海出租》正片","PDPandaQ","assets/selected-covers/BV1Z2tzzaE2Z.webp",619,1754565350,155056,0.9845722300140253,"20261211",[],713,[],"20261211","0:09 先把海框进一台老电视，0:45 切到车站外熙攘的街景。3:54 和 4:44 从挡风玻璃两侧看拥挤的车厢与乘客，9:32 则让视线停在开阔的夜海。车窗把一段杂乱热闹的旅程和片尾的宁静连在一起。","Codex 抽查正片画面"],["BV1Ae411z7Hf","新作---动画短片《马鹿舞》","胡睿_Ray","assets/selected-covers/BV1Ae411z7Hf.webp",307,1703502497,605889,0.8542780748663101,"20261211",[],748,[],"20261211","0:49 以黑白山林和村落铺开空间，1:34 从林间的亮处露出鹿的剪影，1:56 又让暖金色的身形从灰阶中显出。3:42 花朵上只留下红色花心，少量颜色把山林、人物和舞动的段落串到了一起。","Codex 抽查正片画面"],["BV1dEbKzvEbP","一个人肝半年画动画/“变异特警深夜逃跑”/《Right One》【第七届寻光小宇宙奖】","ChaChi叉","assets/selected-covers/BV1dEbKzvEbP.webp",264,1754837025,146098,0.9873772791023843,"20261210",[],713,[],"20261210","0:25 用拼贴报纸交代生化改造人的背景，1:20 切进带透视的蓝色窄巷，到 2:49 又用大面积红色和夸张的轮廓表现异变。画面换了媒介和颜色，仍沿着同一场逃跑往前。","Codex 抽查正片画面"],["BV1i4411L7zT","【自制动画】《键盘上的“英雄”》个人独立动画毕设短片","一只张小布","assets/selected-covers/BV1i4411L7zT.webp",299,1558690047,547817,0.9679144385026738,"20261210",[],748,[],"20261210","1:13 模仿新闻界面，1:58 让戴键帽的披风角色在标题之间移动。2:42 切到街上独自看手机的女孩，3:58 又让披风角色倒在围观的人群里。新闻界面与现实场景的交替，让讽刺落到人物身上。","Codex 抽查正片画面"],["BV1U741147K8","【定格动画】万 物 皆 是 D J","麻子蹲","assets/selected-covers/BV1U741147K8.webp",173,1581330617,685064,0.9933155080213903,"20261209",[],748,[],"20261209","0:40 的空瓶到 0:54 的玻璃杯都在同一张桌子上出场。1:37 把黑色小条排成高低起伏的形状，2:08 又换成球鞋和彩色小物。固定机位让每次替换都像换了一件乐器，定格的趣味来自物件在同一空间里的反复变奏。","Codex 抽查正片画面"],["BV1ty4y1i7SS","不断不断前进的我们【Mo定格动画】","Moouyo默铀","assets/selected-covers/BV1ty4y1i7SS.webp",277,1609238007,102503,0.9970972423802612,"20261205",[],689,[],"20261209","0:25 由细小颗粒拼成人形，1:45 换成方块，2:28 又换成由零件组成的身影。背景和行走方向保持一致，材质变化推动叙事；3:19 的烟团打断行走，3:44 又出现继续前行的轮廓。","Codex 抽查正片画面"],["BV1XdhJ6sE56","【洛天依】“他们幸福，与我何柑…”|《丑橘》【闪耀的producer2.0参赛作】","夜踊_Yoodori","assets/selected-covers/BV1XdhJ6sE56.webp",284,1790069427,144702,0.9817671809256662,"20261209",[],713,[],"20261209","0:06 从双手捧着橘子开始，1:43 把坐着的人画进橘子的轮廓，2:29 转成撑伞走在雨中。橘色、浅蓝和大片留白贯穿这些场景，让橘子从一件道具变成人物处境的图像。","Codex 抽查正片画面"],["BV1cJ411p7hq","16动画 北京电影学院联合作业《6：30》","麻子蹲","assets/selected-covers/BV1cJ411p7hq.webp",285,1578742249,353994,0.9986684420772304,"20261208",[],751,[],"20261208","0:10 的煎蛋特写引出日常，0:50 到 1:36 用黏土人物和红墙街景交代空间，3:05 到 3:52 再用俯拍和食物特写收回到早餐摊。人物、实物质感和镜头尺度的切换，让这条街有了具体的生活气。","Codex 抽查正片画面"],["BV16ixE6DEu6","【本家投稿】ミステリー(谜团) / MIMI feat. 重音テトSV【Official Video】","MIMI_music","assets/selected-covers/BV16ixE6DEu6.webp",174,1793183892,68799,1.0,"20261029",[],599,[],"20261208","0:19 把人物、桌子和伙伴压成一组小剪影，0:32 拆成笔记本和笔，1:28 翻成画满线索的本子。反复出现的道具、竖排文字和留白，把一首歌组织成一则轻巧的侦探小故事。","Codex 抽查正片画面"],["BV1rf421q7Ea","【APH/味音痴】【历史向同人动画短片】海市蜃楼","仓鼠球菌受染者","assets/selected-covers/BV1rf421q7Ea.webp",275,1723192200,1262396,0.9820846905537459,"20260903",[],614,[],"20261207","约 1:00 用青蓝色的海面建立视觉母题，约 2:39 切入暗色持枪对峙，3:40 与 4:08 又以图形化浪头和漂浮人物收束。海面贯穿全片，把不同时段的同人叙事连起来。","Codex 抽查正片画面"],["BV1Xt4y1X7h7","《落凡尘》动画短片-广美2020届【数字娱乐与衍生工作室】毕设作品","广州美术学院动画专业","assets/selected-covers/BV1Xt4y1X7h7.webp",960,1592578815,1414070,0.9315960912052117,"20261207",[],614,[],"20261207","广美毕设正片在第一分 P，约 6:45。2:50 的细丝、4:05–4:40 的冷暖光与绷紧的丝线，把织布的意象放进动作段落；5:30 后转入留白，落在两个人的关系上。","Codex 抽查正片画面"],["BV1ZN411S77S","【oc❈动画】荒҉̖҇̃͢地之子҈̩̳̲̣̗̣̫̟̩̠̤̟̏̌͋́͒̎̏̾́͐̈̉̆͌与ḁ̸͉̘̪̗̰͍̌̎̂̄͂͂̓i与青铜斧|第五届寻光小宇宙奖","抑制意识","assets/selected-covers/BV1ZN411S77S.webp",272,1687267688,1428520,0.9576547231270358,"20261207",[],614,[],"20261207","0:46 用青色天体对照红黑地景，1:23–2:13 把同一套色彩延伸到对峙、近景和远景。强烈的剪影、前景遮挡和少量冷色共同建立了荒地的空间。","Codex 抽查正片画面"],["BV1nT4y1e7hf","【毕业设计】个人制作C4D国风短片《烟雨行舟》","-A梦-","assets/selected-covers/BV1nT4y1e7hf.webp",161,1650005382,1612293,0.9690553745928339,"20261207",[],614,[],"20261207","0:27 借圆窗框住远舟，0:36 从桥洞望入水巷，2:06 又隔垂柳望向桥。窗、桥和水面反复成为观看的边界，把寻找落空拍成一段有空间感的江南行舟。","Codex 抽查正片画面"],["BV1rjJq6REW9","【官方投稿】シスターに懺悔を / 重音テトsv","廃原メモリ","assets/selected-covers/BV1rjJq6REW9.webp",186,1792234800,136232,1.0,"20261018",[],713,[],"20261207","次第ラスク负责画面。0:05 的黑底对话框、1:21 的选择菜单和 1:35 的像素场景，把告解做成一场可选择的游戏；2:28 菜单再次出现，构成呼应。","Codex 抽查正片画面"],["BV1qcs5zLEh8","【2025耀诞/同人动画短片】 ”欢 迎 回 家。”","仓鼠球菌受染者","assets/selected-covers/BV1qcs5zLEh8.webp",183,1761296400,917962,0.9942528735632183,"20260903",[],696,[],"20261106","黑塔利亚同人动画短片，作者自述逐年制作，10.4% 投币率","维护代理筛选（未观看画面）"],["BV1Q4411V71M","2019届华南农业大学动画毕业设计《正义使者》","小森子魔力酱","assets/selected-covers/BV1Q4411V71M.webp",307,1560600005,3701888,0.964769647696477,"20260902",[],369,[],"20261106","华南农业大学动画毕设，反讽题材原创短片，7.5%","维护代理筛选（未观看画面）"],["BV1Wt411o7Fp","【守望先锋-双龙】超燃沙画重新诠释荣誉之于生死","丿巨大化","assets/selected-covers/BV1Wt411o7Fp.webp",463,1540008842,248140,1.0,"20261106",[],784,[],"20261106","沙画《双龙》翻画，单人 300+ 小时逐帧完成，463 秒，38.5% 投币率","维护代理筛选（未观看画面）"],["BV1hX4y1g7pp","【毕业设计】【动画短片】《冲破黑暗 Out of Darkness》","Ragnar天曦","assets/selected-covers/BV1hX4y1g7pp.webp",490,1617804193,7190830,0.9963636363636363,"20261106",[],275,[],"20261106","毕业设计短片《Out of Darkness》，Maya 制作 + UE4 渲染，490 秒","维护代理筛选（未观看画面）"],["BV1r2sR6dEBw","【本家】ラズベリー - 重音テト【カササギ】","カササギ_柿崎ユウタ","assets/selected-covers/BV1r2sR6dEBw.webp",162,1793793600,391564,0.9853528628495339,"20261105",[],751,[],"20261105","カササギ本家投稿的 Vocaloid 原创曲，词曲/映像同源，投币率 8.2%","维护代理筛选（未观看画面）"],["BV15n5164ErZ","【同人短片】假面骑士空我 - 鏖戦","变成哔头","assets/selected-covers/BV15n5164ErZ.webp",598,1778670971,728763,0.9946524064171123,"20260903",[],748,[],"20261104","《假面骑士空我》的同人翻拍，用一部独立短片重演特摄动作场面。","历史人工复核"],["BV1uKQwBUEcG","所以我在Minecraft里拍了一部高质感动画MV开头... | あたらよ - 僕は","霓虹波NeXzlyn","assets/selected-covers/BV1uKQwBUEcG.webp",169,1775824160,367355,0.9920106524633822,"20260902",["感动"],751,[],"20261104","用 Minecraft 制作《僕は》的动画 MV 开场，旧评明确认可画面制作。","历史人工复核"],["BV1GnKc6gEJM","[Verity手书] PityParty animation","","assets/selected-covers/BV1GnKc6gEJM.webp",201,1784339398,255157,0.9795918367346939,"20260902",[],784,[],"20261104","用《Pity Party》做 Verity 同人手书，以绘制和动画重新诠释角色。","历史人工复核"],["BV1mP396bEhy","“谨以此片，献给每一位依旧热爱原神的玩家”","Ambersinging","assets/selected-covers/BV1mP396bEhy.webp",226,1785673048,709817,0.9679144385026738,"20260903",[],748,[],"20261104","给原神玩家的同人短片，旧评认可的是原创制作。","历史人工复核"],["BV1XWAuzBEwH","【诗岸原创我也不知道算不算摇滚】自由落体","FREEEEEFALL_","assets/selected-covers/BV1XWAuzBEwH.webp",341,1774143909,330533,0.9440745672436751,"20260903",[],751,[],"20261104","用坠落和失重写挣扎，收有诗岸演唱和人声两个版本。","历史人工复核"]],"worker":"discovery-data/409b79c39116f0ab3711.worker.js","calendar":{"20261211":2,"20261210":2,"20261209":3,"20261208":2,"20261207":5,"20261106":4,"20261105":1,"20261104":14,"20261103":5},"music":[{"title":"青春コンプレックス","album":"青春コンプレックス","side":"A","number":"01","src":"assets/music/tracks/a01.mp3","art":"assets/music/cover-a01.jpg"},{"title":"ひとりぼっち東京","album":"青春コンプレックス","side":"A","number":"02","src":"assets/music/tracks/a02.mp3","art":"assets/music/cover-a01.jpg"},{"title":"Distortion!!","album":"Distortion!!","side":"A","number":"03","src":"assets/music/tracks/a03.mp3","art":"assets/music/cover-a03.jpg"},{"title":"ギターと孤独と蒼い惑星","album":"ギターと孤独と蒼い惑星","side":"B","number":"01","src":"assets/music/tracks/b01.mp3","art":"assets/music/cover-b01.jpg"},{"title":"あのバンド","album":"あのバンド","side":"B","number":"03","src":"assets/music/tracks/b03.mp3","art":"assets/music/cover-b03.jpg"},{"title":"カラカラ","album":"カラカラ","side":"C","number":"01","src":"assets/music/tracks/c01.mp3","art":"assets/music/cover-c01.jpg"},{"title":"なにが悪い","album":"なにが悪い","side":"C","number":"03","src":"assets/music/tracks/c03.mp3","art":"assets/music/cover-c03.jpg"},{"title":"忘れてやらない","album":"結束バンド","side":"D","number":"01","src":"assets/music/tracks/d01.mp3","art":"assets/music/cover-d01.jpg"},{"title":"星座になれたら","album":"結束バンド","side":"D","number":"02","src":"assets/music/tracks/d02.mp3","art":"assets/music/cover-d01.jpg"},{"title":"転がる岩、君に朝が降る","album":"結束バンド","side":"D","number":"04","src":"assets/music/tracks/d04.mp3","art":"assets/music/cover-d01.jpg"}],"collection":{"finished_at":"20261212_120129","popular_videos":200,"new_videos":706,"related_nodes":538,"related_requests_succeeded":20,"related_arms":{"anchor":{"requests":4,"succeeded":4,"returned":160,"new":53,"reviewable_new":39},"frontier":{"requests":7,"succeeded":7,"returned":280,"new":236,"reviewable_new":82},"explore":{"requests":9,"succeeded":9,"returned":360,"new":249,"reviewable_new":102}},"popular_pages_failed":0,"ranking_videos":756,"ranking_partitions_ok":8,"ranking_partitions_failed":0,"homefeed_videos":24,"homefeed_pages_failed":0,"search_videos":11,"search_candidates":11,"search_failed":0}}</script>
   <script>'use strict';
 const BOOT=JSON.parse(document.getElementById('payload').textContent),$=id=>document.getElementById(id);
 const PROFILE='craft_resonance_v1',SCHEMA='bili-review-v1',storageKey='bili_review_'+PROFILE;
@@ -438,25 +215,68 @@ const fmt = n => {
   return String(n || 0);
 };
 const date=d=>d?d.slice(0,4)+'.'+d.slice(4,6)+'.'+d.slice(6,8):'日期待补';
-function card(record) {
-  const {bvid, dur, title, owner, view, admitted_on: admitted, first_seen: seen} = record;
-  const saved = status(reviews[bvid]) === 'confirmed';
-  const pic = /^(https?:\/\/|assets\/(?:selected-)?covers\/BV[0-9A-Za-z]{10}\.webp$)/.test(record.pic || '')
-    ? record.pic.replace(/^http:/, 'https:') : '';
-  const time = Math.floor((dur || 0) / 60) + ':' + String((dur || 0) % 60).padStart(2, '0');
-  const url = 'https://www.bilibili.com/video/' + bvid;
-  const cardDate = admitted ? (tab === 'daily' && !query ? '' : date(admitted)) : '发现于 ' + date(seen);
+const pageSize=BOOT.pageSize || 24;
+const icon = name => '<svg class="icon" aria-hidden="true"><use href="#i-'+name+'"/></svg>';
+const laterKey='bili_shelf_later_v1';
+let later=new Set(), toastTimer;
+try{
+  const ids=JSON.parse(localStorage.getItem(laterKey)||'[]');
+  if(Array.isArray(ids)) later=new Set(ids.filter(id=>/^BV[\da-zA-Z]{10}$/.test(id)));
+}catch{}
+function notify(text){
+  const toast=$('toast');
+  toast.textContent=text;
+  toast.hidden=false;
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>toast.hidden=true,2400);
+}
+function updateLater(){
+  $('later-count').textContent=later.size || '';
+}
+function toggleLater(button){
+  const id=button.dataset.later;
+  if(later.has(id)) later.delete(id); else later.add(id);
+  const added=later.has(id);
+  button.setAttribute('aria-pressed',String(added));
+  button.title=added?'移出稍后看':'加入稍后看';
+  button.setAttribute('aria-label',button.title);
+  updateLater();
+  try {localStorage.setItem(laterKey, JSON.stringify([...later]));notify(added?'已加入稍后看':'已移出稍后看');}
+  catch{notify('浏览器未能保存，稍后看仅在本次打开时有效');}
+  if(tab==='later') render();
+}
+const cleanTitle=value=>String(value).replace(/\p{M}{3,}/gu,'');
+const watchUrl=id=>'https://www.bilibili.com/video/'+id;
+function coverUrl(record){
+  const pic=record.pic||'';
+  return /^(https?:\/\/|assets\/(?:selected-)?covers\/BV[0-9A-Za-z]{10}\.webp$)/.test(pic)
+    ? pic.replace(/^http:/,'https:') : '';
+}
+function card(record,index) {
+  const {bvid,dur,owner,view,admitted_on:admitted} = record;
+  const title=esc(cleanTitle(record.title));
+  const saved=status(reviews[bvid])==='confirmed';
+  const queued=later.has(bvid), pinLabel=queued?'移出稍后看':'加入稍后看';
+  const pic=coverUrl(record);
+  const time=Math.floor((dur||0)/60)+':'+String((dur||0)%60).padStart(2,'0');
+  const url=watchUrl(bvid);
+  const note=admitted?'收录笔记':'记下感受';
   return `<article class="card">
-    <a class="cover" href="${url}" target="_blank" rel="noopener noreferrer" aria-label="${esc(title)}">
-      ${pic ? `<img src="${esc(pic)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" width="480" height="300" alt="">` : ''}
-      ${saved ? '<span class="corner">已认可</span>' : ''}<span class="duration">${time}</span>
-    </a>
-    <a class="card-title" href="${url}" target="_blank" rel="noopener noreferrer">${esc(title)}</a>
-    <div class="card-meta"><span class="owner">${esc(owner || '作者见原视频')}</span><span>${fmt(view)} 播放</span></div>
-    <div class="card-actions"><span>${cardDate}</span><button data-review="${bvid}">${saved ? '修改标注' : admitted ? '收录笔记' : '记下感受'}</button></div>
+    <div class="frame">
+      <a class="cover" href="${url}" target="_blank" rel="noopener noreferrer" aria-label="${title}">
+        ${pic ? `<img src="${esc(pic)}" loading="${index<5?'eager':'lazy'}" decoding="async" referrerpolicy="no-referrer" width="480" height="300" alt="">` : icon("film")}
+        ${saved ? '<span class="corner">已认可</span>' : ''}
+        <span class="views">${icon("film")}${fmt(view)}</span><span class="duration">${time}</span>
+      </a>
+      <button data-later="${bvid}" aria-pressed="${queued}" title="${pinLabel}" aria-label="${pinLabel}">${icon("pin")}</button>
+    </div>
+    <a class="card-title" href="${url}" target="_blank" rel="noopener noreferrer" title="${title}">${title}</a>
+    <div class="card-meta">
+      <span class="owner" title="${esc(owner)}">${esc(owner || "作者见原视频")}</span>
+      <button data-review="${bvid}" title="${note}" aria-label="${note} · ${title}">${icon("note")}<span>${admitted?"笔记":note}</span></button>
+    </div>
   </article>`;
 }
-
 const emptySearch = `<div class="empty search-empty">
   <svg viewBox="0 0 116 82" aria-hidden="true">
     <ellipse cx="56" cy="73" rx="48" ry="6" fill="#21192060"/>
@@ -469,64 +289,259 @@ const emptySearch = `<div class="empty search-empty">
     <text x="50" y="53" text-anchor="middle" transform="rotate(9 50 53)" fill="#4b312a" font-size="9" font-weight="600">完熟マンゴー</text>
   </svg>
   <p role="status">没找到匹配的作品</p>
-  <button type="button" data-clear-search>清空搜索</button>
+  <button type="button" data-clear-search>清除筛选</button>
 </div>`;
 
-function show(rows, n) {
-  currentRows = rows;
-  total = n;
-  $('grid').innerHTML = rows.map(card).join('') ||
-    (BOOT.curated && query ? emptySearch : '<div class="empty">暂无作品。</div>');
-  $('count').textContent = n.toLocaleString() + (BOOT.curated ? ' 部' : ' 条');
-  $('page-label').textContent = (page + 1) + ' / ' + Math.max(1, Math.ceil(n / 24));
-  $('prev').disabled = page === 0;
-  $('next').disabled = (page + 1) * 24 >= n;
-  const titles = {
-    daily: BOOT.curated ? (calendarFilter ? '当日入选' : '作品目录') : '当期目录',
-    archive: BOOT.curated ? '全部入选' : '全部探索',
-    saved: '我的认可'
-  };
-  $('section-title').textContent = query ? '搜索结果' : titles[tab];
-  const span = rows => { const ds = rows.map(r => r.admitted_on).filter(Boolean).sort();
-    return ds.length ? (ds[0] === ds[ds.length - 1] ? date(ds[0]) : date(ds[0]) + ' – ' + date(ds[ds.length - 1])) : ''; };
-  $('section-sub').textContent = query ? '「' + query + '」' : tab === 'daily' ? (BOOT.curated && !calendarFilter && BOOT.latest_day ? '最近上架 '+date(BOOT.latest_day)+' · '+BOOT.calendar[BOOT.latest_day]+' 部' : span(rows)) : '';
-  document.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+
+function syncSearchControls(){
+  const clear=$('clear-search');
+  clear.hidden=!$('search').value;
+  $('search-key').hidden=!clear.hidden;
+}
+function emptyState(){
+  if(query||$('length').value) return emptySearch;
+  const isLater=tab==='later';
+  if(isLater||tab==='saved')return `<div class="empty personal">
+    <span class="pair" aria-hidden="true"></span>
+    <h3>${isLater?'还没有待看的作品':'还没有认可的作品'}</h3>
+    <p>${isLater?'将鼠标移到封面上，点右上角的书签就能留到这里。':'打开作品的笔记，记录你对制作和表达的评价。'}</p>
+    <button data-return>浏览作品目录 ${icon('ar')}</button>
+  </div>`;
+  return '<div class="empty">暂无作品</div>';
+}
+function show(rows,n){
+  currentRows=rows;
+  total=n;
+  const grid=$('grid');
+  grid.innerHTML=rows.map(card).join('')||emptyState();
+  const pages=Math.ceil(n/pageSize);
+  $('pager').hidden=pages<=1;
+  $('page-label').innerHTML=Array.from(new Set([1,page,page+1,page+2,pages]))
+    .filter(i=>i>=1&&i<=pages).sort((a,b)=>a-b).map((i,k,list)=>
+      (k>0&&list[k-1]<i-1?'<span>…</span>':'')+
+      `<button data-page="${i-1}" aria-label="第 ${i} 页" ${i===page+1?'aria-current="page"':''}>${i}</button>`).join('');
+  $('prev').disabled=page===0;
+  $('next').disabled=page+1>=pages;
+  const scoped=calendarFilter||query||$('length').value||$('order').value;
+  const titles={daily:BOOT.curated?'全部作品':'当期目录',archive:'全部探索',saved:'我的认可',later:'稍后看'};
+  const latest=BOOT.curated && !scoped && tab==='daily' && !page && BOOT.latest_day;
+  const header=$('section-title'),sub=$('section-sub');
+  header.textContent=calendarFilter?date(activeDay)+' 上架':query?'搜索结果':titles[tab];
+  sub.hidden=!latest;
+  sub.innerHTML=latest?esc(date(latest).slice(5))+' 新增 '+Number(BOOT.calendar[latest])+' 部'+icon('ar'):'';
+  sub.title='只看最近上架的作品';
+  $('count').textContent=latest?'':n.toLocaleString()+(BOOT.curated?' 部':' 条');
+  $('reset-scope').hidden=!scoped;
+  $('catalog-count').textContent=BOOT.curated?BOOT.total:'';
+  $('search').placeholder=tab==='saved'?'在我的认可中搜索':tab==='later'?'在稍后看中搜索':calendarFilter?'在当日作品中搜索':'搜索标题、UP 主或 BV 号';
+  $('search').setAttribute?.('aria-label',$('search').placeholder);
+  syncSearchControls();
+  document.querySelectorAll('[data-tab]').forEach(b=>{
+    b.classList.toggle('on',b.dataset.tab===tab);
+    b.setAttribute?.('aria-pressed',String(b.dataset.tab===tab));
+  });
+
 }
 let searchResolvers=new Map();
 function workerSearch(args){if(location.protocol==='file:')return Promise.reject(Error('全库搜索请使用网页地址，或运行 run_review.ps1。'));if(!worker){worker=new Worker(BOOT.worker);worker.onmessage=({data})=>{const p=searchResolvers.get(data.id);if(!p)return;searchResolvers.delete(data.id);data.error?p.reject(Error(data.error)):p.resolve(data);};worker.onerror=()=>{for(const p of searchResolvers.values())p.reject(Error('搜索加载失败，请刷新重试'));searchResolvers.clear();worker.terminate();worker=null;};}const id=++workerSearch.id;return new Promise((resolve,reject)=>{searchResolvers.set(id,{resolve,reject});worker.postMessage({...args,id});});}workerSearch.id=0;
-async function render(){const my=++token;$('message').textContent='';try{if(query||tab==='saved'){const ids=tab==='saved'&&!query?Object.keys(reviews).filter(b=>status(reviews[b])==='confirmed'):null;if(ids?.length===0){show([],0);return;}$('message').textContent='正在后台查找，不影响页面浏览…';const result=await workerSearch({query,ids,offset:page*24});if(my!==token)return;$('message').textContent='';show(result.rows.map(unpack),result.total);return;}const stream=BOOT.streams[tab==='daily'&&(BOOT.curated ? calendarFilter : activeDay!==BOOT.latest_day)?'day:'+activeDay:tab];if(!stream||stream.count===0){show([],0);return;}const absolute=page*24,index=Math.floor(absolute/BOOT.chunkSize),offset=absolute%BOOT.chunkSize;const values=await chunk(stream.chunks[index]);if(my!==token)return;show(values.slice(offset,offset+24).map(unpack),stream.count);}catch(e){if(my===token)$('message').textContent=e.message;}}
-function persist(){try{localStorage.setItem(storageKey,JSON.stringify(documentForExport()));}catch(e){$('message').textContent='浏览器保存失败，请导出标注备份。';}paintSavedClip();}
+
+function searchWithinDay(){
+  return tab==='daily'&&(BOOT.curated?calendarFilter:activeDay!==BOOT.latest_day);
+}
+async function render(){
+  const my=++token;
+  $('message').textContent='';
+  $('grid').setAttribute?.('aria-busy','true');
+  try{
+    const length=$('length').value,order=$('order').value;
+    if(query || length || order || tab==='saved' || tab==='later'){
+      const ids=tab==='later'?[...later]:tab==='saved'?Object.keys(reviews).filter(id=>status(reviews[id])==='confirmed'):null;
+      if(ids?.length===0){page=0;show([],0);return;}
+      const result=await workerSearch({query,ids,length,order,offset:page*pageSize,pageSize,
+        day:searchWithinDay()?activeDay:null,dayField:BOOT.fields.indexOf(BOOT.curated?'admitted_on':'first_seen')});
+      if(my!==token)return;
+      page=result.offset/pageSize;
+      show(result.rows.map(unpack),result.total);
+      return;
+    }
+    const stream=BOOT.streams[searchWithinDay()?'day:'+activeDay:tab];
+    if(!stream?.count){show([],0);return;}
+    const absolute=page*pageSize,index=Math.floor(absolute/BOOT.chunkSize),offset=absolute%BOOT.chunkSize;
+    const values=await chunk(stream.chunks[index]);
+    if(my!==token)return;
+    show(values.slice(offset,Math.min(offset+pageSize,stream.count-absolute+offset)).map(unpack),stream.count);
+  }catch(e){
+    if(my===token) {
+      $('message').textContent=e.message;
+      $('grid').innerHTML='<div class="empty"><button data-retry>重新加载</button></div>';
+      $('pager').hidden=true;
+      $('reset-scope').hidden=false;
+    }
+  }finally{
+    if(my===token) $('grid').setAttribute?.('aria-busy','false');
+  }
+}
+
+function persist(){
+  paintSavedClip();
+  try{localStorage.setItem(storageKey,JSON.stringify(documentForExport()));return true;}
+  catch{notify('浏览器保存失败，请导出标注备份');return false;}
+}
 function paintSavedClip(){const node=$('saved-tab');if(node)node.dataset.filled=String(Object.values(reviews).some(r=>status(r)==='confirmed'));}
 function documentForExport(){return {schema:SCHEMA,profile_id:PROFILE,catalog_id:BOOT.catalog_id,experiment_id:BOOT.experiment_id,reviews};}
 function remember(){history.push(JSON.stringify(reviews));if(history.length>30)history.shift();}
-function openReview(b){selected=currentRows.find(r=>r.bvid===b);if(!selected)return;const r=reviews[b]||{};$('review-title').textContent=selected.title;$('review-note').textContent=selected.review_note?(selected.review_basis+' · '+selected.review_note):'制作与共鸣各至少2分，并认可表达本身，才加入“我的认可”。';for(const k of ['craft','resonance','reason','evidence'])$(k).value=r[k]??'';$('watched').checked=r.watched===true;$('review-dialog').showModal();}
-$('grid').addEventListener('click', event => {
-  const review = event.target.closest('[data-review]');
-  if (review) openReview(review.dataset.review);
-  if (event.target.closest('[data-clear-search]')) {
-    clearTimeout(searchTimer);
-    query = $('search').value = '';
-    page = 0;
-    $('search').focus();
-    render();
+
+function markTimes(row){
+  const note=esc(row.review_note);
+  return note.replace(/(^|[^\d:])(\d{1,3}):([0-5]\d)(?![\d:])/g,(all,before,m,s)=>{
+    const t=Number(m)*60+Number(s);
+    if(t>=row.dur)return all;
+    return before+`<a href="${watchUrl(row.bvid)}?t=${t}" target="_blank" rel="noopener noreferrer" title="从 ${m}:${s} 开始观看">${m}:${s}</a>`;
+  });
+}
+function editReview(edit){
+  $('review-form').hidden=!edit;
+  $('edit-review').textContent=edit?'收起评分':reviews[selected.bvid]?'查看我的标注':'写下评价';
+  $('edit-review').setAttribute?.('aria-expanded',String(edit));
+}
+function openReview(b){
+  selected=currentRows.find(r=>r.bvid===b);
+  if(!selected)return;
+  const r=reviews[b]||{};
+  $('review-title').textContent=cleanTitle(selected.title);
+  const pic=coverUrl(selected);
+  $('note-cover').hidden=!pic;
+  if(pic)$('note-cover').src=pic;
+  const published=Number(selected.pubdate);
+  const upload=published>0 ? new Date((published+28800)*1000).toISOString().slice(0,10).replaceAll('-','.')+' 投稿':'';
+  $('note-owner').textContent=[selected.owner,upload,selected.admitted_on?date(selected.admitted_on)+' 上架':''].filter(Boolean).join('  ·  ');
+  $('note-watch').href=watchUrl(b);
+  $('note-basis').textContent=selected.review_basis||'';
+  $('note-text').hidden=!selected.review_note;
+  $('review-note').innerHTML=selected.review_note?markTimes(selected):'';
+  for(const k of ['craft','resonance','reason','evidence']) $(k).value=r[k]??'';
+  $('watched').checked=r.watched===true;
+  $('clear-review').hidden=!reviews[b];
+  editReview(!selected.review_note);
+  $('review-dialog').showModal();
+  $('review-dialog').scrollTop=0;
+}
+$('edit-review').addEventListener('click',()=>{
+  editReview($('review-form').hidden);
+  if(!$('review-form').hidden) $('craft').focus();
+});
+$('grid').addEventListener('click',event=>{
+  const el=event.target.closest('button');
+  if(!el)return;
+  if(el.dataset.review) openReview(el.dataset.review);
+  if(el.dataset.later) toggleLater(el);
+  if(el.hasAttribute('data-clear-search')){ resetInputs();render(); }
+  if(el.hasAttribute('data-return')) resetScope('daily');
+  if(el.hasAttribute('data-retry')) render();
+});
+function refreshReview(){
+  if(tab==='saved')render();else show(currentRows,total);
+}
+$('review-form').addEventListener('submit',e=>{
+  e.preventDefault();
+  if(!$('review-form').reportValidity())return;
+  const b=selected.bvid;
+  remember();
+  reviews[b]={craft:Number($('craft').value),resonance:Number($('resonance').value),reason:$('reason').value,evidence:$('evidence').value,watched:$('watched').checked};
+  const success=persist();
+  $('review-dialog').close();
+  refreshReview();
+  if(success) notify(status(reviews[b])==='confirmed'?'已加入我的认可':'已保存标注');
+});
+$('close-review').addEventListener('click',()=>$('review-dialog').close());
+$('clear-review').addEventListener('click',()=>{
+  remember();delete reviews[selected.bvid];
+  const success=persist();
+  $('review-dialog').close();refreshReview();
+  if(success)notify('已移除标注，可在页尾撤销');
+});
+function resetInputs(){
+  clearTimeout(searchTimer);
+  query=$('search').value=$('length').value=$('order').value='';
+  page=0;
+  syncSearchControls();
+}
+function resetScope(next){
+  resetInputs();
+  tab=next;
+  calendarFilter=false;
+  if(BOOT.latest_day){
+    activeDay=BOOT.latest_day;
+    calendarMonth=activeDay.slice(0,6);
+  }
+  paintCalendar();
+  render();
+}
+function scrollToCatalog(){
+  const heroHeight=$('interactive-hero').offsetHeight;
+  if(window.scrollY>heroHeight+1) window.scrollTo(0,heroHeight);
+}
+document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{
+  resetScope(b.dataset.tab);
+  scrollToCatalog();
+}));
+$('reset-scope').addEventListener('click',()=>resetScope(tab));
+$('section-sub').addEventListener('click',()=>$('calendar-today').click());
+function applySearch(){
+  clearTimeout(searchTimer);
+  query=$('search').value.trim();
+  page=0;
+  render();
+  scrollToCatalog();
+}
+$('search').addEventListener('input',e=>{
+  clearTimeout(searchTimer);
+  syncSearchControls();
+  if(!e.isComposing)searchTimer=setTimeout(applySearch,170);
+});
+$('search').addEventListener('keydown',e=>{
+  if(e.isComposing)return;
+  if(e.key==='Enter')applySearch();
+  if(e.key==='Escape'){
+    if($('search').value)$('clear-search').click();
+    else $('search').blur();
   }
 });
-$('review-form').addEventListener('submit',e=>{e.preventDefault();if(!$('review-form').reportValidity())return;remember();reviews[selected.bvid]={craft:Number($('craft').value),resonance:Number($('resonance').value),reason:$('reason').value,evidence:$('evidence').value,watched:$('watched').checked};persist();$('review-dialog').close();show(currentRows,total);if(status(reviews[selected.bvid])==='confirmed'&&!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)$('saved-tab')?.animate?.([{transform:'translateY(-3px)'},{transform:'translateY(1px)'},{transform:'translateY(0)'}],{duration:380});});
-$('close-review').addEventListener('click',()=>$('review-dialog').close());$('clear-review').addEventListener('click',()=>{remember();delete reviews[selected.bvid];persist();$('review-dialog').close();if(tab==='saved')render();else show(currentRows,total);});
-document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{tab=b.dataset.tab;calendarFilter=false;if(tab==='daily'&&BOOT.latest_day){activeDay=BOOT.latest_day;calendarMonth=activeDay.slice(0,6);paintCalendar();}page=0;query='';$('search').value='';clearTimeout(searchTimer);render();}));
-$('search').addEventListener('input',()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>{query=$('search').value.trim();page=0;render();},250);});
-function changePage(step) {
-  const next = page + step;
-  if (next < 0 || next * 24 >= total) return;
-  page = next;
-  render().then(() => window.scrollTo(0, 0));
+$('clear-search').addEventListener('click',()=>{
+  $('search').value='';
+  syncSearchControls();applySearch();$('search').focus();
+});
+for(const key of ['length','order'])$(key).addEventListener('change',applySearch);
+function changePage(step){
+  const next=page+step;
+  if(next<0||next*pageSize>=total||next===page)return;
+  page=next;
+  render().then(()=>window.scrollTo(0,0));
 }
-$('prev').addEventListener('click', () => changePage(-1));
-$('next').addEventListener('click', () => changePage(1));
+$('prev').addEventListener('click',()=>changePage(-1));
+$('next').addEventListener('click',()=>changePage(1));
+$('page-label').addEventListener('click',e=>{
+  const b=e.target.closest('[data-page]');
+  if(b)changePage(Number(b.dataset.page)-page);
+});
+document.addEventListener?.('keydown',e=>{
+  if(e.defaultPrevented||e.isComposing||e.ctrlKey||e.metaKey||e.altKey||$('review-dialog').open||$('listening-room').open)return;
+  if(e.target.closest('input,textarea,select,[contenteditable]'))return;
+  if(e.key==='/'){
+    e.preventDefault();
+    if($('bar').getBoundingClientRect().bottom>window.innerHeight) window.scrollTo(0,$('interactive-hero').offsetHeight);
+    $('search').focus({preventScroll:true});$('search').select();
+  }
+  if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
+    if(e.target.closest('button,a,summary'))return;
+    changePage(e.key==='ArrowRight'?1:-1);
+  }
+});
+$('import-open').addEventListener('click',()=>$('import').click());
 $('export').addEventListener('click',()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(documentForExport(),null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='制作与共鸣标注.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
-$('import').addEventListener('change',async e=>{const file=e.target.files[0];if(!file)return;try{const clean=validate(JSON.parse(await file.text()));remember();Object.assign(reviews,clean);persist();await render();$('message').textContent='已导入 '+Object.keys(clean).length+' 条标注。';}catch(error){$('message').textContent='导入失败：'+error.message;}e.target.value='';});
-$('undo').addEventListener('click',()=>{if(!history.length){$('message').textContent='暂无可撤销的判断。';return;}reviews=Object.assign(Object.create(null),JSON.parse(history.pop()));persist();render();});
-$('updated').textContent = '更新 ' + BOOT.generated_at.slice(0, 16);
+$('import').addEventListener('change',async e=>{const file=e.target.files[0];if(!file)return;try{const clean=validate(JSON.parse(await file.text()));remember();Object.assign(reviews,clean);const ok=persist();await render();if(ok)notify('已导入 '+Object.keys(clean).length+' 条标注');}catch(error){notify('导入失败，'+error.message);}e.target.value='';});
+$('undo').addEventListener('click',()=>{if(!history.length){notify('暂无可撤销的判断');return;}reviews=Object.assign(Object.create(null),JSON.parse(history.pop()));if(persist())notify('已撤销上次标注');render();});
+$('updated').textContent = '页面生成于 ' + BOOT.generated_at.slice(0, 16);
 $('collection-note').textContent = BOOT.collection
   ? '最近采集完成于 ' + date(BOOT.collection.finished_at.slice(0, 8)) + '，首次发现候选 ' + BOOT.collection.new_videos + ' 条。'
   : '本期使用已有采集数据。';
@@ -534,9 +549,9 @@ if (!BOOT.curated) {
   $('search').setAttribute?.('aria-label', '搜索样本目录');
 }
 show(BOOT.initial.map(unpack),BOOT.streams.daily.count);
-if (BOOT.curated) $('archive-tab').hidden = true;
+$('archive-tab').hidden=!!BOOT.curated;
+updateLater();
 paintSavedClip();
-
 
 // Calendar, a scroll-responsive cover, and the turntable.
 const calendarDates=Object.keys(BOOT.calendar||{}).sort();
@@ -555,6 +570,20 @@ function rememberTicket(day) {
  lastTicket = day;
  try { localStorage.setItem('bili_last_ticket', day); } catch {}
 }
+function stamp(day,preview=false){
+  $('calendar-selected-date').textContent=day?date(day):'暂无上架';
+  $('calendar-selected-count').textContent=((BOOT.calendar||{})[day]||0)+' '+calendarUnit;
+  $('stub').dataset.preview=String(preview);
+}
+function previewDay(event){
+  const day=event.target.closest('[data-day]')?.dataset.day;
+  if(day&&BOOT.calendar[day]) stamp(day,true);
+  else stamp(activeDay);
+}
+$('calendar-days').addEventListener('pointerover',previewDay);
+$('calendar-days').addEventListener('focusin',previewDay);
+$('calendar-days').addEventListener('pointerleave',()=>stamp(activeDay));
+$('calendar-days').addEventListener('focusout',()=>stamp(activeDay));
 function paintCalendar(){
  const year=Number(calendarMonth.slice(0,4)),month=Number(calendarMonth.slice(4,6)),offset=(new Date(year,month-1,1).getDay()+6)%7,days=new Date(year,month,0).getDate();
  $('calendar-month').textContent=year+' / '+String(month).padStart(2,'0');
@@ -564,10 +593,11 @@ function paintCalendar(){
    const count = (BOOT.calendar || {})[key] || 0;
    const occasion = bandDates[key.slice(4)];
    const label = count + calendarUnit + (occasion ? ' · ' + occasion[0] : '');
-   const classes = [key === activeDay ? 'chosen' : '', count ? 'has-entry' : '', count && key === lastTicket ? 'last-ticket' : '', occasion ? 'band-date ' + occasion[1] : ''].join(' ');
-   html += `<button data-day="${key}" ${count ? '' : 'disabled'} class="${classes}" aria-pressed="${key === activeDay}" aria-label="${year}年${month}月${day}日，${label}" title="${label}">${day}</button>`;
+   const classes = [key === activeDay && calendarFilter ? 'chosen' : key === BOOT.latest_day ? 'latest' : '', count ? 'has-entry' : '', count && key === lastTicket ? 'last-ticket' : '', occasion ? 'band-date ' + occasion[1] : ''].join(' ');
+   html += `<button data-day="${key}" ${count ? '' : 'disabled'} class="${classes}" aria-pressed="${calendarFilter && key === activeDay}" aria-label="${year}年${month}月${day}日，${label}">${day}</button>`;
  }
- $('calendar-days').innerHTML=html;$('calendar-selected-date').textContent=activeDay?date(activeDay):'暂无上架';$('calendar-selected-count').textContent=((BOOT.calendar||{})[activeDay]||0)+' '+calendarUnit;
+ $('calendar-days').innerHTML=html;
+ stamp(activeDay);
  const dates = Object.entries(bandDates).sort();
  const monthEvent = dates.find(([day]) => day.slice(0, 2) === calendarMonth.slice(4));
  const upcoming = dates.find(([day]) => day.slice(0, 2) > calendarMonth.slice(4)) || dates[0];
@@ -589,10 +619,25 @@ $('calendar-occasion').addEventListener('click', event => {
   calendarMonth = calendarMonth.slice(0, 4) + month;
   paintCalendar();
 });
-$('calendar-days').addEventListener('click',e=>{const b=e.target.closest('[data-day]');if(!b||b.disabled)return;activeDay=b.dataset.day;rememberTicket(activeDay);calendarFilter=true;tab='daily';page=0;query='';$('search').value='';clearTimeout(searchTimer);paintCalendar();render();});
-$('calendar-today').addEventListener('click',()=>{if(!BOOT.latest_day)return;activeDay=BOOT.latest_day;rememberTicket(activeDay);calendarFilter=true;calendarMonth=activeDay.slice(0,6);tab='daily';page=0;query='';$('search').value='';clearTimeout(searchTimer);paintCalendar();render();});
-paintCalendar();
 
+function selectDay(day){
+  if(!day)return;
+  resetInputs();
+  rememberTicket(day);
+  activeDay=day;
+  calendarFilter=true;
+  calendarMonth=day.slice(0,6);
+  tab='daily';
+  paintCalendar();
+  render();
+  scrollToCatalog();
+}
+$('calendar-days').addEventListener('click',e=>{
+  const b=e.target.closest('[data-day]');
+  if(b&&!b.disabled)selectDay(b.dataset.day);
+});
+$('calendar-today').addEventListener('click',()=>selectDay(BOOT.latest_day));
+paintCalendar();
 const hero = $('interactive-hero');
 const expandThreshold = 56;
 let wheelPull = 0, heroOffset = 0, heroTarget = 0, heroVelocity = 0;
@@ -632,7 +677,7 @@ function resetHero() {
   moveHero(0);
 }
 window.addEventListener('wheel', event => {
-  if (event.ctrlKey || event.shiftKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
+  if ($('review-dialog').open || $('listening-room').open || event.target?.closest?.('#music-track,select') || event.ctrlKey || event.shiftKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
   if (event.deltaY > 0) {
     resetHero();
     return;
@@ -652,11 +697,36 @@ window.addEventListener('wheel', event => {
 window.addEventListener('scroll', () => {
   if (window.scrollY > 1) resetHero();
 }, {passive: true});
-$('jump-end').addEventListener('click', () => {
-  resetHero();
-  window.scrollTo(0, document.documentElement.scrollHeight);
-});
 
+const jump=$('jump-end');
+function syncJump(){
+  const end=window.scrollY+window.innerHeight>=document.documentElement.scrollHeight-8;
+  jump.dataset.up=String(end);
+  jump.title=end?'回到顶部':'跳到页尾';
+  jump.setAttribute?.('aria-label',jump.title);
+}
+window.addEventListener('scroll',syncJump,{passive:true});
+window.addEventListener('resize',syncJump);
+if(window.ResizeObserver){
+  new window.ResizeObserver(syncJump).observe(document.body);
+  // Only pin the whole rail when every control fits below navigation.
+  const rail=$('rail');
+  const fitRail=()=>{
+    const style=window.getComputedStyle(rail);
+    const height=$('ticket').offsetHeight+$('player').offsetHeight+
+      parseFloat(style.paddingTop)+parseFloat(style.rowGap)+$('bar').offsetHeight+8;
+    rail.dataset.fits=String(height<=window.innerHeight);
+  };
+  const resize=new window.ResizeObserver(fitRail);
+  resize.observe($('ticket'));
+  resize.observe($('player'));
+  window.addEventListener('resize',fitRail);
+}
+syncJump();
+jump.addEventListener('click',()=>{
+  resetHero();
+  window.scrollTo(0,jump.dataset.up==='true'?0:document.documentElement.scrollHeight);
+});
 const audio = $('music-audio');
 const deck = $('turntable');
 const trackList = $('music-track');
@@ -725,7 +795,8 @@ function musicList() {
 }
 
 function paintTrack(track) {
-  $('music-title').textContent = track.title;
+  $('music-title').textContent = $('mini-title').textContent = track.title;
+  if(track.art) $('mini-art').src=track.art;
   const edition = track.album === track.title ? '单曲' : track.album;
   $('music-album').textContent = edition + ' · ' + track.side + track.number;
   deck.dataset.side = track.side;
@@ -741,8 +812,11 @@ function paintTrack(track) {
 }
 
 function paintTransport(active) {
-  $('music-play').textContent = active ? 'Ⅱ' : '▶';
-  $('music-play').setAttribute('aria-label', active ? '暂停' : '播放');
+  const label=active?'暂停':'播放';
+  for(const id of ['music-play','mini-play']){
+    $(id).innerHTML=icon(active?'pause':'play');
+    $(id).setAttribute?.('aria-label',label);
+  }
 }
 
 function parkArm() {
@@ -758,6 +832,8 @@ function paintProgress() {
     ? Math.min(1, audio.currentTime / duration) : 0;
   $('music-elapsed').textContent = musicTime(audio.currentTime);
   $('music-seek').value = String(fraction * 1000);
+  $('music-seek').style?.setProperty('--played',fraction*100+'%');
+  $('music-seek').setAttribute?.('aria-valuetext',musicTime(audio.currentTime)+' / '+musicTime(duration));
   deck.style.setProperty('--arm-angle', (18 + fraction * 10) + 'deg');
 }
 
@@ -780,6 +856,7 @@ function loadTrack(index, play = false) {
   trackIndex = (index + musicTracks.length) % musicTracks.length;
   deck.dataset.changing = 'true';
   $('music-queue').dataset.changing = 'true';
+  $('music-seek').disabled=true;
   paintTransport(play);
   changeTimer = setTimeout(() => {
   const track = musicTracks[trackIndex];
@@ -787,6 +864,7 @@ function loadTrack(index, play = false) {
   paintTrack(track);
   $('music-message').textContent = '';
   $('music-seek').value = '0';
+  $('music-seek').style?.setProperty('--played','0%');
   $('music-seek').disabled = true;
   $('music-elapsed').textContent = '0:00';
   $('music-duration').textContent = '—';
@@ -800,6 +878,7 @@ function loadTrack(index, play = false) {
 
 audio.addEventListener('play', () => {
   paintTransport(true);
+  $('mini').hidden=false;
   deck.classList.add('arm-cued');
 });
 audio.addEventListener('playing', () => {
@@ -816,7 +895,7 @@ audio.addEventListener('waiting', () => {
   $('music-message').textContent = '正在缓冲…';
 });
 audio.addEventListener('pause', () => {
-  if (!audio.paused) return;
+  if (!audio.paused || changingTrack) return;
   clearTimeout(cueTimer);
   deck.classList.remove('playing', 'arm-down');
   paintTransport(false);
@@ -834,7 +913,7 @@ audio.addEventListener('loadedmetadata', () => {
 });
 audio.addEventListener('timeupdate', paintProgress);
 audio.addEventListener('ended', () => loadTrack(trackIndex + 1, true));
-audio.volume = .25;
+
 
 $('music-play').addEventListener('click', () => {
   if (!musicTracks.length) return;
@@ -855,7 +934,7 @@ trackList.addEventListener('click', event => {
   if (!button) return;
   const index = Number(button.dataset.track);
   prepareMeter();
-  if (index !== trackIndex || !audio.src || audio.error) loadTrack(index, true);
+  if (changingTrack || index !== trackIndex || !audio.src || audio.error) loadTrack(index, true);
   else if (audio.paused) startMusic();
 });
 $('music-seek').addEventListener('input', () => {
@@ -864,7 +943,36 @@ $('music-seek').addEventListener('input', () => {
     paintProgress();
   }
 });
-$('music-volume').addEventListener('input', () => { audio.volume = Number($('music-volume').value); });
+
+function setVolume(value){
+  audio.volume=value;
+  $('music-volume').value=String(value);
+  $('music-volume').style?.setProperty('--played',value*100+'%');
+  $('volume-value').textContent=Math.round(value*100)+'%';
+  $('mute').innerHTML=icon(value?'sound':'mute');
+  $('mute').setAttribute?.('aria-label',value?'静音':'取消静音');
+  if(value>0) lastVolume=value;
+}
+let lastVolume=.25;
+try{
+  const old=localStorage.getItem('bili_shelf_volume');
+  if(old!==null&&Number(old)>0&&Number(old)<=1)lastVolume=Number(old);
+}catch{}
+setVolume(lastVolume);
+$('music-volume').addEventListener('input',()=>{
+  setVolume(Number($('music-volume').value));
+  try{localStorage.setItem('bili_shelf_volume',String(lastVolume));}catch{}
+});
+$('mute').addEventListener('click',()=>setVolume(audio.volume?0:lastVolume));
+$('mini-open').addEventListener('click',()=>deck.scrollIntoView({block:'center'}));
+$('mini-next').addEventListener('click',()=>$('music-next').click());
+$('mini-play').addEventListener('click',()=>$('music-play').click());
+$('music-queue').addEventListener('toggle',()=>{
+  if(!$('music-queue').open)return;
+  const current=trackList.querySelector('[aria-current=true]');
+  if(current)trackList.scrollTop=current.getBoundingClientRect().top-trackList.getBoundingClientRect().top+trackList.scrollTop-100;
+  if(!$('listening-room').open) requestAnimationFrame(()=>$('music-queue').scrollIntoView({block:'nearest'}));
+});
 musicList();
 if (musicTracks.length) {
   paintTrack(musicTracks[0]);
@@ -874,6 +982,49 @@ if (musicTracks.length) {
   for (const id of ['music-prev', 'music-play', 'music-next', 'music-seek', 'music-volume']) $(id).disabled = true;
   $('music-message').textContent = '暂无曲目';
 }
+
+// Keep the audio in the document while the existing controls move into the listening room.
+const room=$('listening-room');
+const player=$('player');
+const roomButton=$('room-toggle');
+let restoreY=0;
+function movePlayer(container){
+  const vinyl=deck.querySelector('.vinyl');
+  const angle=vinyl.getAnimations()[0]?.currentTime;
+  container.appendChild(player);
+  const spin=vinyl.getAnimations()[0];
+  if(spin&&angle!=null)spin.currentTime=angle;
+}
+function leaveRoom(){
+  if(!room.open)return;
+  room.close();
+  movePlayer($('rail'));
+  roomButton.innerHTML=icon('expand');
+  roomButton.title='听歌模式';
+  roomButton.setAttribute('aria-label',roomButton.title);
+  window.scrollTo(0,restoreY);
+  roomButton.focus({preventScroll:true});
+}
+roomButton.addEventListener('click',()=>{
+  if(room.open){leaveRoom();return;}
+  restoreY=window.scrollY;
+  resetHero();
+  roomButton.innerHTML=icon('close');
+  roomButton.title='返回目录 (Esc)';
+  roomButton.setAttribute('aria-label',roomButton.title);
+  room.showModal();
+  movePlayer(room);
+  roomButton.focus({preventScroll:true});
+});
+room.addEventListener('cancel',e=>{e.preventDefault();leaveRoom();});
+room.addEventListener('click',e=>{if(e.target===room)leaveRoom();});
+room.addEventListener('keydown',e=>{
+  if(e.ctrlKey||e.altKey||e.metaKey||e.target.matches('input'))return;
+  if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
+    e.preventDefault();
+    $(e.key==='ArrowRight'?'music-next':'music-prev').click();
+  }
+});
 </script>
 </body>
 </html>

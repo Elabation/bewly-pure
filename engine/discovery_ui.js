@@ -18,25 +18,68 @@ const fmt = n => {
   return String(n || 0);
 };
 const date=d=>d?d.slice(0,4)+'.'+d.slice(4,6)+'.'+d.slice(6,8):'日期待补';
-function card(record) {
-  const {bvid, dur, title, owner, view, admitted_on: admitted, first_seen: seen} = record;
-  const saved = status(reviews[bvid]) === 'confirmed';
-  const pic = /^(https?:\/\/|assets\/(?:selected-)?covers\/BV[0-9A-Za-z]{10}\.webp$)/.test(record.pic || '')
-    ? record.pic.replace(/^http:/, 'https:') : '';
-  const time = Math.floor((dur || 0) / 60) + ':' + String((dur || 0) % 60).padStart(2, '0');
-  const url = 'https://www.bilibili.com/video/' + bvid;
-  const cardDate = admitted ? (tab === 'daily' && !query ? '' : date(admitted)) : '发现于 ' + date(seen);
+const pageSize=BOOT.pageSize || 24;
+const icon = name => '<svg class="icon" aria-hidden="true"><use href="#i-'+name+'"/></svg>';
+const laterKey='bili_shelf_later_v1';
+let later=new Set(), toastTimer;
+try{
+  const ids=JSON.parse(localStorage.getItem(laterKey)||'[]');
+  if(Array.isArray(ids)) later=new Set(ids.filter(id=>/^BV[\da-zA-Z]{10}$/.test(id)));
+}catch{}
+function notify(text){
+  const toast=$('toast');
+  toast.textContent=text;
+  toast.hidden=false;
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>toast.hidden=true,2400);
+}
+function updateLater(){
+  $('later-count').textContent=later.size || '';
+}
+function toggleLater(button){
+  const id=button.dataset.later;
+  if(later.has(id)) later.delete(id); else later.add(id);
+  const added=later.has(id);
+  button.setAttribute('aria-pressed',String(added));
+  button.title=added?'移出稍后看':'加入稍后看';
+  button.setAttribute('aria-label',button.title);
+  updateLater();
+  try {localStorage.setItem(laterKey, JSON.stringify([...later]));notify(added?'已加入稍后看':'已移出稍后看');}
+  catch{notify('浏览器未能保存，稍后看仅在本次打开时有效');}
+  if(tab==='later') render();
+}
+const cleanTitle=value=>String(value).replace(/\p{M}{3,}/gu,'');
+const watchUrl=id=>'https://www.bilibili.com/video/'+id;
+function coverUrl(record){
+  const pic=record.pic||'';
+  return /^(https?:\/\/|assets\/(?:selected-)?covers\/BV[0-9A-Za-z]{10}\.webp$)/.test(pic)
+    ? pic.replace(/^http:/,'https:') : '';
+}
+function card(record,index) {
+  const {bvid,dur,owner,view,admitted_on:admitted} = record;
+  const title=esc(cleanTitle(record.title));
+  const saved=status(reviews[bvid])==='confirmed';
+  const queued=later.has(bvid), pinLabel=queued?'移出稍后看':'加入稍后看';
+  const pic=coverUrl(record);
+  const time=Math.floor((dur||0)/60)+':'+String((dur||0)%60).padStart(2,'0');
+  const url=watchUrl(bvid);
+  const note=admitted?'收录笔记':'记下感受';
   return `<article class="card">
-    <a class="cover" href="${url}" target="_blank" rel="noopener noreferrer" aria-label="${esc(title)}">
-      ${pic ? `<img src="${esc(pic)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" width="480" height="300" alt="">` : ''}
-      ${saved ? '<span class="corner">已认可</span>' : ''}<span class="duration">${time}</span>
-    </a>
-    <a class="card-title" href="${url}" target="_blank" rel="noopener noreferrer">${esc(title)}</a>
-    <div class="card-meta"><span class="owner">${esc(owner || '作者见原视频')}</span><span>${fmt(view)} 播放</span></div>
-    <div class="card-actions"><span>${cardDate}</span><button data-review="${bvid}">${saved ? '修改标注' : admitted ? '收录笔记' : '记下感受'}</button></div>
+    <div class="frame">
+      <a class="cover" href="${url}" target="_blank" rel="noopener noreferrer" aria-label="${title}">
+        ${pic ? `<img src="${esc(pic)}" loading="${index<5?'eager':'lazy'}" decoding="async" referrerpolicy="no-referrer" width="480" height="300" alt="">` : icon("film")}
+        ${saved ? '<span class="corner">已认可</span>' : ''}
+        <span class="views">${icon("film")}${fmt(view)}</span><span class="duration">${time}</span>
+      </a>
+      <button data-later="${bvid}" aria-pressed="${queued}" title="${pinLabel}" aria-label="${pinLabel}">${icon("pin")}</button>
+    </div>
+    <a class="card-title" href="${url}" target="_blank" rel="noopener noreferrer" title="${title}">${title}</a>
+    <div class="card-meta">
+      <span class="owner" title="${esc(owner)}">${esc(owner || "作者见原视频")}</span>
+      <button data-review="${bvid}" title="${note}" aria-label="${note} · ${title}">${icon("note")}<span>${admitted?"笔记":note}</span></button>
+    </div>
   </article>`;
 }
-
 const emptySearch = `<div class="empty search-empty">
   <svg viewBox="0 0 116 82" aria-hidden="true">
     <ellipse cx="56" cy="73" rx="48" ry="6" fill="#21192060"/>
@@ -49,64 +92,259 @@ const emptySearch = `<div class="empty search-empty">
     <text x="50" y="53" text-anchor="middle" transform="rotate(9 50 53)" fill="#4b312a" font-size="9" font-weight="600">完熟マンゴー</text>
   </svg>
   <p role="status">没找到匹配的作品</p>
-  <button type="button" data-clear-search>清空搜索</button>
+  <button type="button" data-clear-search>清除筛选</button>
 </div>`;
 
-function show(rows, n) {
-  currentRows = rows;
-  total = n;
-  $('grid').innerHTML = rows.map(card).join('') ||
-    (BOOT.curated && query ? emptySearch : '<div class="empty">暂无作品。</div>');
-  $('count').textContent = n.toLocaleString() + (BOOT.curated ? ' 部' : ' 条');
-  $('page-label').textContent = (page + 1) + ' / ' + Math.max(1, Math.ceil(n / 24));
-  $('prev').disabled = page === 0;
-  $('next').disabled = (page + 1) * 24 >= n;
-  const titles = {
-    daily: BOOT.curated ? (calendarFilter ? '当日入选' : '作品目录') : '当期目录',
-    archive: BOOT.curated ? '全部入选' : '全部探索',
-    saved: '我的认可'
-  };
-  $('section-title').textContent = query ? '搜索结果' : titles[tab];
-  const span = rows => { const ds = rows.map(r => r.admitted_on).filter(Boolean).sort();
-    return ds.length ? (ds[0] === ds[ds.length - 1] ? date(ds[0]) : date(ds[0]) + ' – ' + date(ds[ds.length - 1])) : ''; };
-  $('section-sub').textContent = query ? '「' + query + '」' : tab === 'daily' ? (BOOT.curated && !calendarFilter && BOOT.latest_day ? '最近上架 '+date(BOOT.latest_day)+' · '+BOOT.calendar[BOOT.latest_day]+' 部' : span(rows)) : '';
-  document.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+
+function syncSearchControls(){
+  const clear=$('clear-search');
+  clear.hidden=!$('search').value;
+  $('search-key').hidden=!clear.hidden;
+}
+function emptyState(){
+  if(query||$('length').value) return emptySearch;
+  const isLater=tab==='later';
+  if(isLater||tab==='saved')return `<div class="empty personal">
+    <span class="pair" aria-hidden="true"></span>
+    <h3>${isLater?'还没有待看的作品':'还没有认可的作品'}</h3>
+    <p>${isLater?'将鼠标移到封面上，点右上角的书签就能留到这里。':'打开作品的笔记，记录你对制作和表达的评价。'}</p>
+    <button data-return>浏览作品目录 ${icon('ar')}</button>
+  </div>`;
+  return '<div class="empty">暂无作品</div>';
+}
+function show(rows,n){
+  currentRows=rows;
+  total=n;
+  const grid=$('grid');
+  grid.innerHTML=rows.map(card).join('')||emptyState();
+  const pages=Math.ceil(n/pageSize);
+  $('pager').hidden=pages<=1;
+  $('page-label').innerHTML=Array.from(new Set([1,page,page+1,page+2,pages]))
+    .filter(i=>i>=1&&i<=pages).sort((a,b)=>a-b).map((i,k,list)=>
+      (k>0&&list[k-1]<i-1?'<span>…</span>':'')+
+      `<button data-page="${i-1}" aria-label="第 ${i} 页" ${i===page+1?'aria-current="page"':''}>${i}</button>`).join('');
+  $('prev').disabled=page===0;
+  $('next').disabled=page+1>=pages;
+  const scoped=calendarFilter||query||$('length').value||$('order').value;
+  const titles={daily:BOOT.curated?'全部作品':'当期目录',archive:'全部探索',saved:'我的认可',later:'稍后看'};
+  const latest=BOOT.curated && !scoped && tab==='daily' && !page && BOOT.latest_day;
+  const header=$('section-title'),sub=$('section-sub');
+  header.textContent=calendarFilter?date(activeDay)+' 上架':query?'搜索结果':titles[tab];
+  sub.hidden=!latest;
+  sub.innerHTML=latest?esc(date(latest).slice(5))+' 新增 '+Number(BOOT.calendar[latest])+' 部'+icon('ar'):'';
+  sub.title='只看最近上架的作品';
+  $('count').textContent=latest?'':n.toLocaleString()+(BOOT.curated?' 部':' 条');
+  $('reset-scope').hidden=!scoped;
+  $('catalog-count').textContent=BOOT.curated?BOOT.total:'';
+  $('search').placeholder=tab==='saved'?'在我的认可中搜索':tab==='later'?'在稍后看中搜索':calendarFilter?'在当日作品中搜索':'搜索标题、UP 主或 BV 号';
+  $('search').setAttribute?.('aria-label',$('search').placeholder);
+  syncSearchControls();
+  document.querySelectorAll('[data-tab]').forEach(b=>{
+    b.classList.toggle('on',b.dataset.tab===tab);
+    b.setAttribute?.('aria-pressed',String(b.dataset.tab===tab));
+  });
+
 }
 let searchResolvers=new Map();
 function workerSearch(args){if(location.protocol==='file:')return Promise.reject(Error('全库搜索请使用网页地址，或运行 run_review.ps1。'));if(!worker){worker=new Worker(BOOT.worker);worker.onmessage=({data})=>{const p=searchResolvers.get(data.id);if(!p)return;searchResolvers.delete(data.id);data.error?p.reject(Error(data.error)):p.resolve(data);};worker.onerror=()=>{for(const p of searchResolvers.values())p.reject(Error('搜索加载失败，请刷新重试'));searchResolvers.clear();worker.terminate();worker=null;};}const id=++workerSearch.id;return new Promise((resolve,reject)=>{searchResolvers.set(id,{resolve,reject});worker.postMessage({...args,id});});}workerSearch.id=0;
-async function render(){const my=++token;$('message').textContent='';try{if(query||tab==='saved'){const ids=tab==='saved'&&!query?Object.keys(reviews).filter(b=>status(reviews[b])==='confirmed'):null;if(ids?.length===0){show([],0);return;}$('message').textContent='正在后台查找，不影响页面浏览…';const result=await workerSearch({query,ids,offset:page*24});if(my!==token)return;$('message').textContent='';show(result.rows.map(unpack),result.total);return;}const stream=BOOT.streams[tab==='daily'&&(BOOT.curated ? calendarFilter : activeDay!==BOOT.latest_day)?'day:'+activeDay:tab];if(!stream||stream.count===0){show([],0);return;}const absolute=page*24,index=Math.floor(absolute/BOOT.chunkSize),offset=absolute%BOOT.chunkSize;const values=await chunk(stream.chunks[index]);if(my!==token)return;show(values.slice(offset,offset+24).map(unpack),stream.count);}catch(e){if(my===token)$('message').textContent=e.message;}}
-function persist(){try{localStorage.setItem(storageKey,JSON.stringify(documentForExport()));}catch(e){$('message').textContent='浏览器保存失败，请导出标注备份。';}paintSavedClip();}
+
+function searchWithinDay(){
+  return tab==='daily'&&(BOOT.curated?calendarFilter:activeDay!==BOOT.latest_day);
+}
+async function render(){
+  const my=++token;
+  $('message').textContent='';
+  $('grid').setAttribute?.('aria-busy','true');
+  try{
+    const length=$('length').value,order=$('order').value;
+    if(query || length || order || tab==='saved' || tab==='later'){
+      const ids=tab==='later'?[...later]:tab==='saved'?Object.keys(reviews).filter(id=>status(reviews[id])==='confirmed'):null;
+      if(ids?.length===0){page=0;show([],0);return;}
+      const result=await workerSearch({query,ids,length,order,offset:page*pageSize,pageSize,
+        day:searchWithinDay()?activeDay:null,dayField:BOOT.fields.indexOf(BOOT.curated?'admitted_on':'first_seen')});
+      if(my!==token)return;
+      page=result.offset/pageSize;
+      show(result.rows.map(unpack),result.total);
+      return;
+    }
+    const stream=BOOT.streams[searchWithinDay()?'day:'+activeDay:tab];
+    if(!stream?.count){show([],0);return;}
+    const absolute=page*pageSize,index=Math.floor(absolute/BOOT.chunkSize),offset=absolute%BOOT.chunkSize;
+    const values=await chunk(stream.chunks[index]);
+    if(my!==token)return;
+    show(values.slice(offset,Math.min(offset+pageSize,stream.count-absolute+offset)).map(unpack),stream.count);
+  }catch(e){
+    if(my===token) {
+      $('message').textContent=e.message;
+      $('grid').innerHTML='<div class="empty"><button data-retry>重新加载</button></div>';
+      $('pager').hidden=true;
+      $('reset-scope').hidden=false;
+    }
+  }finally{
+    if(my===token) $('grid').setAttribute?.('aria-busy','false');
+  }
+}
+
+function persist(){
+  paintSavedClip();
+  try{localStorage.setItem(storageKey,JSON.stringify(documentForExport()));return true;}
+  catch{notify('浏览器保存失败，请导出标注备份');return false;}
+}
 function paintSavedClip(){const node=$('saved-tab');if(node)node.dataset.filled=String(Object.values(reviews).some(r=>status(r)==='confirmed'));}
 function documentForExport(){return {schema:SCHEMA,profile_id:PROFILE,catalog_id:BOOT.catalog_id,experiment_id:BOOT.experiment_id,reviews};}
 function remember(){history.push(JSON.stringify(reviews));if(history.length>30)history.shift();}
-function openReview(b){selected=currentRows.find(r=>r.bvid===b);if(!selected)return;const r=reviews[b]||{};$('review-title').textContent=selected.title;$('review-note').textContent=selected.review_note?(selected.review_basis+' · '+selected.review_note):'制作与共鸣各至少2分，并认可表达本身，才加入“我的认可”。';for(const k of ['craft','resonance','reason','evidence'])$(k).value=r[k]??'';$('watched').checked=r.watched===true;$('review-dialog').showModal();}
-$('grid').addEventListener('click', event => {
-  const review = event.target.closest('[data-review]');
-  if (review) openReview(review.dataset.review);
-  if (event.target.closest('[data-clear-search]')) {
-    clearTimeout(searchTimer);
-    query = $('search').value = '';
-    page = 0;
-    $('search').focus();
-    render();
+
+function markTimes(row){
+  const note=esc(row.review_note);
+  return note.replace(/(^|[^\d:])(\d{1,3}):([0-5]\d)(?![\d:])/g,(all,before,m,s)=>{
+    const t=Number(m)*60+Number(s);
+    if(t>=row.dur)return all;
+    return before+`<a href="${watchUrl(row.bvid)}?t=${t}" target="_blank" rel="noopener noreferrer" title="从 ${m}:${s} 开始观看">${m}:${s}</a>`;
+  });
+}
+function editReview(edit){
+  $('review-form').hidden=!edit;
+  $('edit-review').textContent=edit?'收起评分':reviews[selected.bvid]?'查看我的标注':'写下评价';
+  $('edit-review').setAttribute?.('aria-expanded',String(edit));
+}
+function openReview(b){
+  selected=currentRows.find(r=>r.bvid===b);
+  if(!selected)return;
+  const r=reviews[b]||{};
+  $('review-title').textContent=cleanTitle(selected.title);
+  const pic=coverUrl(selected);
+  $('note-cover').hidden=!pic;
+  if(pic)$('note-cover').src=pic;
+  const published=Number(selected.pubdate);
+  const upload=published>0 ? new Date((published+28800)*1000).toISOString().slice(0,10).replaceAll('-','.')+' 投稿':'';
+  $('note-owner').textContent=[selected.owner,upload,selected.admitted_on?date(selected.admitted_on)+' 上架':''].filter(Boolean).join('  ·  ');
+  $('note-watch').href=watchUrl(b);
+  $('note-basis').textContent=selected.review_basis||'';
+  $('note-text').hidden=!selected.review_note;
+  $('review-note').innerHTML=selected.review_note?markTimes(selected):'';
+  for(const k of ['craft','resonance','reason','evidence']) $(k).value=r[k]??'';
+  $('watched').checked=r.watched===true;
+  $('clear-review').hidden=!reviews[b];
+  editReview(!selected.review_note);
+  $('review-dialog').showModal();
+  $('review-dialog').scrollTop=0;
+}
+$('edit-review').addEventListener('click',()=>{
+  editReview($('review-form').hidden);
+  if(!$('review-form').hidden) $('craft').focus();
+});
+$('grid').addEventListener('click',event=>{
+  const el=event.target.closest('button');
+  if(!el)return;
+  if(el.dataset.review) openReview(el.dataset.review);
+  if(el.dataset.later) toggleLater(el);
+  if(el.hasAttribute('data-clear-search')){ resetInputs();render(); }
+  if(el.hasAttribute('data-return')) resetScope('daily');
+  if(el.hasAttribute('data-retry')) render();
+});
+function refreshReview(){
+  if(tab==='saved')render();else show(currentRows,total);
+}
+$('review-form').addEventListener('submit',e=>{
+  e.preventDefault();
+  if(!$('review-form').reportValidity())return;
+  const b=selected.bvid;
+  remember();
+  reviews[b]={craft:Number($('craft').value),resonance:Number($('resonance').value),reason:$('reason').value,evidence:$('evidence').value,watched:$('watched').checked};
+  const success=persist();
+  $('review-dialog').close();
+  refreshReview();
+  if(success) notify(status(reviews[b])==='confirmed'?'已加入我的认可':'已保存标注');
+});
+$('close-review').addEventListener('click',()=>$('review-dialog').close());
+$('clear-review').addEventListener('click',()=>{
+  remember();delete reviews[selected.bvid];
+  const success=persist();
+  $('review-dialog').close();refreshReview();
+  if(success)notify('已移除标注，可在页尾撤销');
+});
+function resetInputs(){
+  clearTimeout(searchTimer);
+  query=$('search').value=$('length').value=$('order').value='';
+  page=0;
+  syncSearchControls();
+}
+function resetScope(next){
+  resetInputs();
+  tab=next;
+  calendarFilter=false;
+  if(BOOT.latest_day){
+    activeDay=BOOT.latest_day;
+    calendarMonth=activeDay.slice(0,6);
+  }
+  paintCalendar();
+  render();
+}
+function scrollToCatalog(){
+  const heroHeight=$('interactive-hero').offsetHeight;
+  if(window.scrollY>heroHeight+1) window.scrollTo(0,heroHeight);
+}
+document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{
+  resetScope(b.dataset.tab);
+  scrollToCatalog();
+}));
+$('reset-scope').addEventListener('click',()=>resetScope(tab));
+$('section-sub').addEventListener('click',()=>$('calendar-today').click());
+function applySearch(){
+  clearTimeout(searchTimer);
+  query=$('search').value.trim();
+  page=0;
+  render();
+  scrollToCatalog();
+}
+$('search').addEventListener('input',e=>{
+  clearTimeout(searchTimer);
+  syncSearchControls();
+  if(!e.isComposing)searchTimer=setTimeout(applySearch,170);
+});
+$('search').addEventListener('keydown',e=>{
+  if(e.isComposing)return;
+  if(e.key==='Enter')applySearch();
+  if(e.key==='Escape'){
+    if($('search').value)$('clear-search').click();
+    else $('search').blur();
   }
 });
-$('review-form').addEventListener('submit',e=>{e.preventDefault();if(!$('review-form').reportValidity())return;remember();reviews[selected.bvid]={craft:Number($('craft').value),resonance:Number($('resonance').value),reason:$('reason').value,evidence:$('evidence').value,watched:$('watched').checked};persist();$('review-dialog').close();show(currentRows,total);if(status(reviews[selected.bvid])==='confirmed'&&!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)$('saved-tab')?.animate?.([{transform:'translateY(-3px)'},{transform:'translateY(1px)'},{transform:'translateY(0)'}],{duration:380});});
-$('close-review').addEventListener('click',()=>$('review-dialog').close());$('clear-review').addEventListener('click',()=>{remember();delete reviews[selected.bvid];persist();$('review-dialog').close();if(tab==='saved')render();else show(currentRows,total);});
-document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{tab=b.dataset.tab;calendarFilter=false;if(tab==='daily'&&BOOT.latest_day){activeDay=BOOT.latest_day;calendarMonth=activeDay.slice(0,6);paintCalendar();}page=0;query='';$('search').value='';clearTimeout(searchTimer);render();}));
-$('search').addEventListener('input',()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>{query=$('search').value.trim();page=0;render();},250);});
-function changePage(step) {
-  const next = page + step;
-  if (next < 0 || next * 24 >= total) return;
-  page = next;
-  render().then(() => window.scrollTo(0, 0));
+$('clear-search').addEventListener('click',()=>{
+  $('search').value='';
+  syncSearchControls();applySearch();$('search').focus();
+});
+for(const key of ['length','order'])$(key).addEventListener('change',applySearch);
+function changePage(step){
+  const next=page+step;
+  if(next<0||next*pageSize>=total||next===page)return;
+  page=next;
+  render().then(()=>window.scrollTo(0,0));
 }
-$('prev').addEventListener('click', () => changePage(-1));
-$('next').addEventListener('click', () => changePage(1));
+$('prev').addEventListener('click',()=>changePage(-1));
+$('next').addEventListener('click',()=>changePage(1));
+$('page-label').addEventListener('click',e=>{
+  const b=e.target.closest('[data-page]');
+  if(b)changePage(Number(b.dataset.page)-page);
+});
+document.addEventListener?.('keydown',e=>{
+  if(e.defaultPrevented||e.isComposing||e.ctrlKey||e.metaKey||e.altKey||$('review-dialog').open||$('listening-room').open)return;
+  if(e.target.closest('input,textarea,select,[contenteditable]'))return;
+  if(e.key==='/'){
+    e.preventDefault();
+    if($('bar').getBoundingClientRect().bottom>window.innerHeight) window.scrollTo(0,$('interactive-hero').offsetHeight);
+    $('search').focus({preventScroll:true});$('search').select();
+  }
+  if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
+    if(e.target.closest('button,a,summary'))return;
+    changePage(e.key==='ArrowRight'?1:-1);
+  }
+});
+$('import-open').addEventListener('click',()=>$('import').click());
 $('export').addEventListener('click',()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(documentForExport(),null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='制作与共鸣标注.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
-$('import').addEventListener('change',async e=>{const file=e.target.files[0];if(!file)return;try{const clean=validate(JSON.parse(await file.text()));remember();Object.assign(reviews,clean);persist();await render();$('message').textContent='已导入 '+Object.keys(clean).length+' 条标注。';}catch(error){$('message').textContent='导入失败：'+error.message;}e.target.value='';});
-$('undo').addEventListener('click',()=>{if(!history.length){$('message').textContent='暂无可撤销的判断。';return;}reviews=Object.assign(Object.create(null),JSON.parse(history.pop()));persist();render();});
-$('updated').textContent = '更新 ' + BOOT.generated_at.slice(0, 16);
+$('import').addEventListener('change',async e=>{const file=e.target.files[0];if(!file)return;try{const clean=validate(JSON.parse(await file.text()));remember();Object.assign(reviews,clean);const ok=persist();await render();if(ok)notify('已导入 '+Object.keys(clean).length+' 条标注');}catch(error){notify('导入失败，'+error.message);}e.target.value='';});
+$('undo').addEventListener('click',()=>{if(!history.length){notify('暂无可撤销的判断');return;}reviews=Object.assign(Object.create(null),JSON.parse(history.pop()));if(persist())notify('已撤销上次标注');render();});
+$('updated').textContent = '页面生成于 ' + BOOT.generated_at.slice(0, 16);
 $('collection-note').textContent = BOOT.collection
   ? '最近采集完成于 ' + date(BOOT.collection.finished_at.slice(0, 8)) + '，首次发现候选 ' + BOOT.collection.new_videos + ' 条。'
   : '本期使用已有采集数据。';
@@ -114,6 +352,6 @@ if (!BOOT.curated) {
   $('search').setAttribute?.('aria-label', '搜索样本目录');
 }
 show(BOOT.initial.map(unpack),BOOT.streams.daily.count);
-if (BOOT.curated) $('archive-tab').hidden = true;
+$('archive-tab').hidden=!!BOOT.curated;
+updateLater();
 paintSavedClip();
-
