@@ -1,4 +1,4 @@
-const INDEX="fa911d8c874603917857.json";
+const INDEX="65b974e50f1d69944a31.json";
 let catalogPromise;
 const normalizeText = value => value.normalize('NFKC').toLowerCase().replace(/\p{M}{3,}/gu,'');
 function catalog(){
